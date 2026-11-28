@@ -568,7 +568,9 @@ function storyPerson(c,x,y,scale,kind,wandGlow=false){
   const now=performance.now(),beat=storyBeats[story.index],speaker=beat.speaker.toLowerCase(),speaking=speaker.includes(kind==="mcg"?"mcgonagall":kind==="ollivander"?"olivaras":kind),phase=now/310+(kind.length*1.7),breath=Math.sin(now/640+kind.length)*1.4,bob=Math.sin(now/470+kind.length)*1.8,turn=Math.sin(now/900+kind.length)*.035,blink=(now+kind.length*997)%3900<130;
   const skin=kind==="hagrid"?"#b77955":kind==="ollivander"?"#ddc2aa":kind==="ron"?"#e0b18c":kind==="harry"?"#d6a37e":kind==="hermione"?"#e5b996":"#bc896b";
   const robe=kind==="misael"?"#263c59":kind==="harry"?"#273446":kind==="ron"?"#75452f":kind==="hermione"?"#624937":kind==="hagrid"?"#433226":kind==="mcg"?"#263b32":kind==="ollivander"?"#655e59":"#263348";
-  c.save();c.translate(x,y+bob);c.rotate(turn);c.scale(scale,scale);
+  // Larger close-up characters make expressions legible in the first-person shots.
+  const closeup=Math.min(1.55,Math.max(1.08,innerHeight/440*1.32));
+  c.save();c.translate(x,y+bob);c.rotate(turn);c.scale(scale*closeup,scale*closeup);
   // Grounding shadow, subtly breathing silhouette, and coat folds.
   c.fillStyle="rgba(0,0,0,.34)";c.beginPath();c.ellipse(0,3,43,9,0,0,Math.PI*2);c.fill();
   const coat=c.createLinearGradient(-42,-90,40,-8);coat.addColorStop(0,kind==="hagrid"?"#604630":"#44566b");coat.addColorStop(.48,robe);coat.addColorStop(1,kind==="mcg"?"#172a25":"#1b2636");
@@ -717,7 +719,7 @@ function storyDrawBackground(c,w,h,art,now){
   if(art==="train"||art==="hermione")storyDrawHands(c,w,h,false);
   if(art==="castle"||art==="entrance"||art==="hall"||art==="robes")storyDrawHands(c,w,h,art==="robes");
 }
-function drawStory(now){if(missionStage==="story"&&story.index<storyBeats.length-1&&now-story.sceneSeed>9500&&!document.hidden)advanceStory();const w=cv.width,h=cv.height;ctx.imageSmoothingEnabled=true;storyDrawBackground(ctx,w,h,storyBeats[story.index].art,now);const shade=ctx.createLinearGradient(0,h*.48,0,h);shade.addColorStop(0,"rgba(4,7,15,0)");shade.addColorStop(.64,"rgba(4,7,15,.10)");shade.addColorStop(1,"rgba(4,7,15,.42)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);const vignette=ctx.createRadialGradient(w*.5,h*.45,Math.min(w,h)*.25,w*.5,h*.48,Math.max(w,h)*.78);vignette.addColorStop(.62,"rgba(0,0,0,0)");vignette.addColorStop(1,"rgba(0,0,0,.48)");ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);for(let i=0;i<20;i++){const x=(i*137+now*.006)%w,y=(i*83+Math.sin(now/500+i)*8)%h;ctx.fillStyle=`rgba(255,237,190,${.05+.12*Math.abs(Math.sin(now/700+i))})`;ctx.beginPath();ctx.arc(x,y,1+i%2,0,7);ctx.fill();}}
+function drawStory(now){if(missionStage==="story"&&story.index<storyBeats.length-1&&now-story.sceneSeed>9500&&!document.hidden)advanceStory();const w=cv.width,h=cv.height;ctx.imageSmoothingEnabled=true;storyDrawBackground(ctx,w,h,storyBeats[story.index].art,now);const fade=Math.max(0,1-(now-story.sceneSeed)/420);if(fade>0){ctx.fillStyle=`rgba(3,7,16,${fade*.65})`;ctx.fillRect(0,0,w,h);}const shade=ctx.createLinearGradient(0,h*.48,0,h);shade.addColorStop(0,"rgba(4,7,15,0)");shade.addColorStop(.64,"rgba(4,7,15,.10)");shade.addColorStop(1,"rgba(4,7,15,.42)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);const vignette=ctx.createRadialGradient(w*.5,h*.45,Math.min(w,h)*.25,w*.5,h*.48,Math.max(w,h)*.78);vignette.addColorStop(.62,"rgba(0,0,0,0)");vignette.addColorStop(1,"rgba(0,0,0,.48)");ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);for(let i=0;i<20;i++){const x=(i*137+now*.006)%w,y=(i*83+Math.sin(now/500+i)*8)%h;ctx.fillStyle=`rgba(255,237,190,${.05+.12*Math.abs(Math.sin(now/700+i))})`;ctx.beginPath();ctx.arc(x,y,1+i%2,0,7);ctx.fill();}}
 function isStoryTest(){return new URLSearchParams(location.search).get("story")==="1";}
 setInterval(updateMission,250);
 if(isStoryTest())setTimeout(()=>{started=true;hagrid.active=true;startHogwartsStory();},500);
