@@ -41,6 +41,12 @@ body.touch.portrait #rotate{display:flex}
 #letterBtn{position:fixed;right:22px;bottom:28px;display:none;z-index:8;border:2px solid #ffe08a;background:#4c2c0b;color:#fff0bd;padding:13px 18px;border-radius:14px;font:inherit;font-weight:bold;box-shadow:0 4px 12px #0009}
 #letterBtn.on{display:block}
 #room{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;letter-spacing:1px}
+#skyAttack{position:fixed;right:clamp(18px,5vw,46px);bottom:clamp(24px,7vh,56px);z-index:45;width:76px;height:76px;border:3px solid #d7faff;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fffbd0,#6eeaff 36%,#2478d0 72%,#13295f);box-shadow:0 0 14px #59e8ff,0 0 34px #2a9cff99;color:#fff;font:42px Georgia,serif;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#skyAttack.on{display:block;animation:skyPulse 1.3s infinite alternate}
+#skyAttack:active,#skyAttack.down{transform:scale(.92);box-shadow:0 0 22px #dfffff,0 0 42px #36cfff}
+@keyframes skyPulse{to{box-shadow:0 0 22px #8af2ff,0 0 44px #248cff}}
+#skyHint{position:fixed;right:clamp(8px,2vw,24px);bottom:clamp(108px,22vh,148px);z-index:44;width:min(250px,54vw);display:none;padding:9px 12px;border:1px solid #9befff;border-radius:12px;background:#07152bd9;color:#edfbff;text-align:center;font:clamp(12px,2.2vw,15px) Georgia,serif;text-shadow:0 1px 4px #000;pointer-events:none}
+#skyHint.on{display:block}
 #back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
 
 /* Carta de Hogwarts depois que Misael a recolhe */
@@ -111,6 +117,8 @@ body.touch.portrait #rotate{display:flex}
 <button id="letterBtn">✉ Pegar a carta</button>
 
 <div id="questSpeech" role="status"></div>
+<div id="skyHint">Segure no céu para mirar e mantenha 💫 pressionado para lançar Estupefaça!</div>
+<button id="skyAttack" aria-label="Segurar para lançar Estupefaça">💫</button>
 <button id="trunkBtn">🧳 Tentar levantar a mala</button>
 <div id="spellPanel" aria-modal="true" role="dialog" aria-labelledby="spellTitle">
   <section id="spellCard">
@@ -403,6 +411,7 @@ function finishCutscene(){
 document.getElementById("skipCut").onclick=()=>arrivalActive?finishArrivalScene():finishCutscene();
 function updateMission(){
   if(!started||!players[myId]||cutActive||arrivalActive)return;
+  if(skyRide.active)return;
   if(missionStage==="search"){
     const r=roomName();if(MISSAO.some(m=>m[0]===r))visited.add(r);
     const all=MISSAO.every(m=>visited.has(m[0]));
@@ -429,12 +438,88 @@ function updateMission(){
   }else if(missionStage==="loaded"){
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
     missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Mala colocada na moto de Hagrid!</span>";
+    if(!skyRide.pending&&!skyRide.active){skyRide.pending=true;setTimeout(startSkyRide,2600);}
   }else{
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
     missionEl.innerHTML=missionStage==="arrived"?"<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>":missionStage==="complete-old"?"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>":"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
   }
 }
+// ================= VOO NO CÉU: MOTO, BRUXOS E ESTUPEFAÇA =================
+const skyRide={active:false,pending:false,start:0,last:0,lastShot:0,lastSpawn:0,attackReady:false,attackHeld:false,aim:{x:0,y:0,active:false},enemies:[],shots:[],defeated:0,clouds:[]};
+const skyAttackBtn=document.getElementById("skyAttack"),skyHint=document.getElementById("skyHint");
+function startSkyRide(){
+  if(skyRide.active)return;
+  skyRide.active=true;skyRide.pending=false;skyRide.start=performance.now();skyRide.last=skyRide.start;skyRide.lastShot=0;skyRide.lastSpawn=0;skyRide.attackReady=false;skyRide.attackHeld=false;skyRide.enemies=[];skyRide.shots=[];skyRide.defeated=0;
+  skyRide.clouds=Array.from({length:10},(_,i)=>({x:(i/10)*innerWidth+Math.random()*120,y:innerHeight*(.12+Math.random()*.68),s:.6+Math.random()*1.3,speed:18+Math.random()*28}));
+  missionStage="sky-ride";hagridFollow=false;joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false);
+  document.getElementById("room").textContent="Acima das nuvens";missionEl.innerHTML="<b>📋 Missão</b>Voe com Hagrid até Hogwarts.";
+  setQuestSpeech("Hagrid: Segure firme! Vamos subir para o céu!",4200);
+}
+function skyPointerAim(e){if(!skyRide.active||e.target===skyAttackBtn)return;skyRide.aim.x=e.clientX;skyRide.aim.y=e.clientY;skyRide.aim.active=true;}
+cv.addEventListener("pointerdown",e=>{if(!skyRide.active)return;skyPointerAim(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener("pointermove",e=>{if(skyRide.active)skyPointerAim(e)});
+function skyFire(now){
+  if(!skyRide.active||!skyRide.attackReady||!skyRide.attackHeld||now-skyRide.lastShot<390)return;
+  skyRide.lastShot=now;const w=innerWidth,h=innerHeight,sx=w*.40,sy=h*.65,tx=skyRide.aim.active?skyRide.aim.x:w*.78,ty=skyRide.aim.active?skyRide.aim.y:h*.44;
+  const shot={x:sx,y:sy,tx,ty,born:now,duration:330};skyRide.shots.push(shot);
+  for(const enemy of skyRide.enemies){const ex=enemy.x,ey=enemy.y;if(Math.hypot(ex-tx,ey-ty)<58){enemy.hp=0;skyRide.defeated++;break;}}
+}
+skyAttackBtn.addEventListener("pointerdown",e=>{if(!skyRide.active||!skyRide.attackReady)return;e.preventDefault();e.stopPropagation();skyRide.attackHeld=true;skyAttackBtn.classList.add("down");try{skyAttackBtn.setPointerCapture(e.pointerId)}catch(_){};skyFire(performance.now());});
+function skyStopAttack(e){skyRide.attackHeld=false;skyAttackBtn.classList.remove("down");}
+skyAttackBtn.addEventListener("pointerup",skyStopAttack);skyAttackBtn.addEventListener("pointercancel",skyStopAttack);skyAttackBtn.addEventListener("lostpointercapture",skyStopAttack);
+function skyKeyAttack(e,down){if(!skyRide.active||!skyRide.attackReady)return;if(e.code==="Space"||e.key===" "){e.preventDefault();skyRide.attackHeld=down;skyAttackBtn.classList.toggle("down",down);if(down)skyFire(performance.now());}}
+addEventListener("keydown",e=>skyKeyAttack(e,true));addEventListener("keyup",e=>skyKeyAttack(e,false));
+function updateSky(now){
+  const w=innerWidth,h=innerHeight,elapsed=(now-skyRide.start)/1000,dt=Math.min(.06,(now-skyRide.last)/1000);skyRide.last=now;
+  skyRide.clouds.forEach(c=>{c.x-=c.speed*dt;if(c.x<-190*c.s){c.x=w+80;c.y=h*(.08+Math.random()*.78);}});
+  if(elapsed>4.8&&!skyRide.attackReady){skyRide.attackReady=true;skyAttackBtn.classList.add("on");skyHint.classList.add("on");setQuestSpeech("Hagrid: Bruxos das trevas! Toma minha varinha. Segure para mirar e aperte 💫: Estupefaça!",6200);missionEl.innerHTML="<b>📋 Missão</b>Segure no céu para mirar e use 💫 para atingir os bruxos das trevas.";}
+  if(skyRide.attackReady){skyFire(now);if(now-skyRide.lastSpawn>2450&&skyRide.enemies.length<3){skyRide.lastSpawn=now;skyRide.enemies.push({x:w+70,y:h*(.28+Math.random()*.34),phase:Math.random()*6.28,hp:1,speed:45+Math.random()*26});}
+    for(const e of skyRide.enemies){e.x-=e.speed*dt;e.y+=Math.sin(now/360+e.phase)*16*dt;}skyRide.enemies=skyRide.enemies.filter(e=>e.x>-70&&e.hp>0);
+    skyRide.shots=skyRide.shots.filter(q=>now-q.born<q.duration+80);
+  }
+}
+function skyCloud(c,x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle="rgba(245,252,255,.88)";c.beginPath();c.ellipse(0,0,54,18,0,0,7);c.ellipse(-24,-7,24,19,0,0,7);c.ellipse(8,-14,31,28,0,0,7);c.ellipse(35,-5,25,18,0,0,7);c.fill();c.fillStyle="rgba(171,211,236,.45)";c.fillRect(-37,8,76,5);c.restore();}
+function skyBike(c,w,h,now){
+  const x=w*.51,y=h*.69,scale=Math.min(w/760,h/420,1.2);c.save();c.translate(x,y);c.scale(scale,scale);
+  // rodas e quadro — perfil lateral, apontado para a direita
+  for(const wx of [-78,78]){c.fillStyle="#111c2c";c.beginPath();c.arc(wx,19,35,0,7);c.fill();c.strokeStyle="#c1d2de";c.lineWidth=4;c.beginPath();c.arc(wx,19,27,0,7);c.stroke();c.strokeStyle="#738b9e";c.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(wx,19);c.lineTo(wx+Math.cos(a)*26,19+Math.sin(a)*26);c.stroke();}}
+  c.strokeStyle="#a24327";c.lineWidth=8;c.lineCap="round";c.beginPath();c.moveTo(-78,19);c.lineTo(-20,-30);c.lineTo(18,19);c.lineTo(78,19);c.lineTo(35,-38);c.lineTo(-20,-30);c.lineTo(18,19);c.stroke();
+  c.fillStyle="#6a291e";c.fillRect(-38,-54,67,13);c.fillStyle="#a3482a";c.fillRect(-30,-51,49,7);c.fillStyle="#211b1a";c.fillRect(-6,-59,45,6);
+  c.strokeStyle="#c6d3da";c.lineWidth=5;c.beginPath();c.moveTo(70,-32);c.lineTo(95,-52);c.lineTo(108,-50);c.stroke();c.fillStyle="#ffe9a8";c.beginPath();c.arc(98,-49,7,0,7);c.fill();
+  // mala presa atrás
+  c.fillStyle="#57361f";c.fillRect(-107,-57,40,31);c.fillStyle="#a16e3e";c.fillRect(-103,-53,32,23);c.fillStyle="#e3c77a";c.fillRect(-91,-53,5,23);
+  // Misael, passageiro menor, à esquerda
+  c.fillStyle="#26374d";c.fillRect(-39,-101,43,44);c.fillRect(-45,-88,50,25);c.fillStyle="#bc896e";c.fillRect(-34,-119,28,24);c.fillStyle="#563d32";c.fillRect(-36,-124,31,9);c.fillStyle="#1b2736";c.fillRect(-32,-59,14,20);c.fillRect(-5,-59,14,20);c.strokeStyle="#bc896e";c.lineWidth=8;c.beginPath();c.moveTo(1,-78);c.lineTo(34,-53);c.stroke();
+  // Hagrid, grandalhão e barbudo, conduzindo
+  c.fillStyle="#3a2923";c.fillRect(24,-123,65,69);c.fillRect(19,-105,78,42);c.fillStyle="#594332";c.fillRect(31,-118,52,57);c.fillStyle="#c18a66";c.fillRect(41,-147,42,33);c.fillStyle="#30241f";c.fillRect(39,-151,47,13);c.fillStyle="#382920";c.fillRect(43,-116,38,21);c.fillRect(37,-108,50,13);c.fillStyle="#1b1b1b";c.fillRect(51,-139,5,4);c.fillRect(70,-139,5,4);c.fillStyle="#a07748";c.fillRect(26,-68,67,8);
+  c.strokeStyle="#c18a66";c.lineWidth=12;c.beginPath();c.moveTo(30,-91);c.lineTo(75,-53);c.stroke();
+  // varinha na mão do jogador
+  c.strokeStyle="#ddb982";c.lineWidth=3;c.beginPath();c.moveTo(-4,-82);c.lineTo(14,-103);c.stroke();
+  c.restore();
+}
+function drawDarkWizard(c,e,now){c.save();c.translate(e.x,e.y);c.fillStyle="rgba(0,0,0,.38)";c.beginPath();c.ellipse(0,30,22,7,0,0,7);c.fill();c.fillStyle="#171a28";c.beginPath();c.moveTo(-18,30);c.lineTo(-12,-10);c.lineTo(-8,-28);c.lineTo(8,-28);c.lineTo(13,-10);c.lineTo(21,30);c.closePath();c.fill();c.fillStyle="#2b3045";c.fillRect(-9,-24,18,23);c.fillStyle="#dbc8b5";c.fillRect(-6,-22,12,14);c.fillStyle="#171520";c.fillRect(-9,-29,18,6);c.fillStyle="#b92550";c.fillRect(-5,-14,3,3);c.fillRect(3,-14,3,3);c.strokeStyle="#d04cff";c.lineWidth=3;c.beginPath();c.moveTo(13,0);c.lineTo(27,-7);c.stroke();c.fillStyle="#f384ff";c.shadowColor="#d04cff";c.shadowBlur=14;c.beginPath();c.arc(29,-8,5,0,7);c.fill();c.restore();}
+function drawSkyScene(now){
+  const w=cv.width,h=cv.height,elapsed=(now-skyRide.start)/1000,g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,"#1b4c80");g.addColorStop(.55,"#67acd2");g.addColorStop(1,"#d7ecf4");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle="rgba(255,235,164,.75)";ctx.beginPath();ctx.arc(w*.82,h*.18,Math.min(w,h)*.075,0,7);ctx.fill();
+  // long cloud banks and the cloud sweeping across the riders
+  skyRide.clouds.forEach(c=>skyCloud(ctx,c.x,c.y,c.s));
+  for(let i=0;i<6;i++){const y=h*(.78+i*.07),x=((i*177-(now*.035)%260)+w+260)%(w+260)-130;ctx.fillStyle=`rgba(248,253,255,${.36-i*.035})`;ctx.beginPath();ctx.ellipse(x,y,150+i*34,24+i*5,0,0,7);ctx.fill();}
+  // wind streaks
+  ctx.strokeStyle="rgba(255,255,255,.4)";ctx.lineWidth=2;for(let i=0;i<6;i++){const x=((i*183-now*.11)%(w+160)+w+160)%(w+160)-80,y=h*(.15+i*.11);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+70,y);ctx.stroke();}
+  skyBike(ctx,w,h,now);
+  if(skyRide.attackReady)skyRide.enemies.forEach(e=>drawDarkWizard(ctx,e,now));
+  for(const q of skyRide.shots){const t=Math.min(1,(now-q.born)/q.duration),x=q.x+(q.tx-q.x)*t,y=q.y+(q.ty-q.y)*t;ctx.save();ctx.strokeStyle="#f3ceff";ctx.lineWidth=5;ctx.shadowColor="#d93cff";ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(x-13,y+5);ctx.lineTo(x,y);ctx.lineTo(x+15,y-7);ctx.stroke();ctx.restore();}
+  // clouds sweep across foreground for a clear sense of flight
+  const pass=((now*.00009)%1.5);skyCloud(ctx,w+120-pass*(w+360),h*.58,.95);
+  if(skyRide.aim.active&&skyRide.attackReady){const a=skyRide.aim;ctx.save();ctx.strokeStyle="#d9fbff";ctx.lineWidth=2;ctx.shadowColor="#44eaff";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(a.x,a.y,13,0,7);ctx.moveTo(a.x-20,a.y);ctx.lineTo(a.x-6,a.y);ctx.moveTo(a.x+6,a.y);ctx.lineTo(a.x+20,a.y);ctx.moveTo(a.x,a.y-20);ctx.lineTo(a.x,a.y-6);ctx.moveTo(a.x,a.y+6);ctx.lineTo(a.x,a.y+20);ctx.stroke();ctx.restore();}
+  if(elapsed<1.2){ctx.fillStyle=`rgba(0,0,0,${.36*(1-elapsed/1.2)})`;ctx.fillRect(0,0,w,h);}
+  if(elapsed>1.3&&elapsed<4.5){ctx.fillStyle="rgba(3,14,29,.72)";ctx.fillRect(w*.08,h*.12,w*.84,58);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(16,Math.min(23,w*.026))}px Georgia`;ctx.textAlign="center";ctx.fillText(elapsed<2.7?"A moto atravessa as nuvens...":"Hagrid: Segure minha varinha! Vou ensinar seu primeiro feitiço de ataque.",w/2,h*.12+37);}
+  if(skyRide.attackReady){ctx.fillStyle="rgba(3,14,29,.76)";ctx.fillRect(w*.06,h*.08,w*.62,44);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(14,Math.min(20,w*.023))}px Georgia`;ctx.textAlign="left";ctx.fillText("ESTUPEFAÇA!  Bruxos derrotados: "+skyRide.defeated,w*.08,h*.08+28);}
+}
+function isSkyTest(){return new URLSearchParams(location.search).get("sky")==="1";}
+
 setInterval(updateMission,250);
+if(isSkyTest())setTimeout(()=>{started=true;hagrid.active=true;startSkyRide();},500);
 if(new URLSearchParams(location.search).get("cut")==="1")setTimeout(()=>{started=true;startCutscene();},400);
 if(new URLSearchParams(location.search).get("arrival")==="1")setTimeout(()=>{started=true;startArrivalScene();},500);
 if(new URLSearchParams(location.search).get("spell")==="1")setTimeout(()=>{started=true;missionStage="spell";hagrid.active=true;hagridFollow=false;hagrid.x=9*T+25;hagrid.y=29*T;spellPanel.classList.add("on");spellStatus.textContent="Aperte o botão para conjurar Levioso.";},500);
@@ -912,6 +997,7 @@ function draw(now){
   cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="#05060c";ctx.fillRect(0,0,cv.width,cv.height);
   const P=players[myId];if(!started||!P)return;
+  if(skyRide.active){updateSky(now);drawSkyScene(now);roomEl.textContent="Acima das nuvens";return;}
   const z=ZOOM*Math.max(1,Math.min(cv.width,cv.height)/420);
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
