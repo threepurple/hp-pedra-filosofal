@@ -47,6 +47,7 @@ body.touch.portrait #rotate{display:flex}
 @keyframes skyPulse{to{box-shadow:0 0 22px #8af2ff,0 0 44px #248cff}}
 #skyHint{position:fixed;right:clamp(8px,2vw,24px);bottom:clamp(108px,22vh,148px);z-index:44;width:min(250px,54vw);display:none;padding:9px 12px;border:1px solid #9befff;border-radius:12px;background:#07152bd9;color:#edfbff;text-align:center;font:clamp(12px,2.2vw,15px) Georgia,serif;text-shadow:0 1px 4px #000;pointer-events:none}
 #skyHint.on{display:block}
+body.storymode #room,body.storymode #mission,body.storymode #joy,body.storymode #hud{display:none!important}
 #storyBox{position:fixed;left:50%;bottom:clamp(14px,4vh,34px);transform:translateX(-50%);z-index:120;width:min(900px,94vw);padding:clamp(13px,2.4vh,22px);border:2px solid #d6bd80;border-radius:16px;background:linear-gradient(145deg,rgba(10,15,28,.96),rgba(19,24,39,.96));box-shadow:0 8px 35px #000b;color:#fff2d1;display:none;touch-action:auto}
 #storyBox.on{display:block;animation:storyIn .35s ease-out}
 @keyframes storyIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -537,7 +538,8 @@ const story={active:false,index:0,started:0,sceneSeed:0};
 const storyBox=document.getElementById("storyBox"),storySceneEl=document.getElementById("storyScene"),storyLineEl=document.getElementById("storyLine"),storyProgressEl=document.getElementById("storyProgress"),storyNext=document.getElementById("storyNext");
 const storyBeats=[
   {scene:"Beco Diagonal",speaker:"Hagrid",text:"Por aqui, Misael. Vamos descer neste beco — segura firme na moto!",art:"arrival"},
-  {scene:"Beco Diagonal",speaker:"Hagrid",text:"Pronto. Aperta este botão... e num instante estaremos no Beco Diagonal!",art:"teleport"},
+  {scene:"Beco Diagonal",speaker:"Hagrid",text:"Pronto. Vou apertar este botão... e num instante estaremos no Beco Diagonal!",art:"teleport"},
+  {scene:"Beco Diagonal",speaker:"Hagrid",text:"Chegamos ao Beco Diagonal! Vamos procurar Olivaras para achar sua varinha.",art:"diagonal"},
   {scene:"Olivaras — fabricantes de varinhas",speaker:"Olivaras",text:"Bem-vindos. Vamos encontrar a varinha certa para você. Experimente esta primeira.",art:"shop"},
   {scene:"Olivaras",speaker:"Misael",text:"Essa varinha está soltando faíscas! Cuidado com as prateleiras!",art:"spark"},
   {scene:"Olivaras",speaker:"Olivaras",text:"Vamos tentar outra. Segure com cuidado...",art:"shop"},
@@ -556,10 +558,10 @@ const storyBeats=[
   {scene:"Corvinal",speaker:"Misael",text:"Sentei na mesa... e minhas vestes mudaram para as cores da Corvinal! Agora sim: Hogwarts!",art:"robes"}
 ];
 function startHogwartsStory(){
-  if(story.active)return;skyRide.active=false;skyRide.attackHeld=false;skyAttackBtn.classList.remove("on","down");skyHint.classList.remove("on");skyRide.enemies=[];skyRide.shots=[];story.active=true;story.index=0;story.started=performance.now();missionStage="story";joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false);document.getElementById("questSpeech").classList.remove("on");storyBox.classList.add("on");showStoryBeat();
+  if(story.active)return;skyRide.active=false;skyRide.attackHeld=false;skyAttackBtn.classList.remove("on","down");skyHint.classList.remove("on");skyRide.enemies=[];skyRide.shots=[];story.active=true;document.body.classList.add("storymode");story.index=0;story.started=performance.now();missionStage="story";joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false);document.getElementById("questSpeech").classList.remove("on");storyBox.classList.add("on");showStoryBeat();
 }
-function showStoryBeat(){const b=storyBeats[story.index];storySceneEl.textContent=b.scene;storyProgressEl.textContent=(story.index+1)+" / "+storyBeats.length;storyLineEl.innerHTML="<b>"+b.speaker+":</b> "+b.text;storyNext.textContent=story.index===storyBeats.length-1?"Ir para Hogwarts ✨":"Continuar ▸";story.sceneSeed=performance.now();}
-function advanceStory(){if(!story.active)return;if(story.index<storyBeats.length-1){story.index++;showStoryBeat();}else{story.active=false;storyBox.classList.remove("on");missionStage="complete-old";missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Chegou a Hogwarts e entrou para a Corvinal!</span>";document.getElementById("room").textContent="Hogwarts — Corvinal";}}
+function showStoryBeat(){const b=storyBeats[story.index];storySceneEl.textContent=b.scene;storyProgressEl.textContent=(story.index+1)+" / "+storyBeats.length;storyLineEl.innerHTML="<b>"+b.speaker+":</b> "+b.text;storyNext.textContent=story.index===storyBeats.length-1?"Fim da cutscene ✨":"Continuar ▸";story.sceneSeed=performance.now();}
+function advanceStory(){if(!story.active)return;if(story.index<storyBeats.length-1){story.index++;showStoryBeat();}else{storyNext.style.display="none";storyProgressEl.textContent="Fim";storyLineEl.innerHTML="<b>Hogwarts:</b> Bem-vindo à Corvinal!";missionStage="story-ended";}}
 storyNext.addEventListener("click",advanceStory);
 addEventListener("keydown",e=>{if(story.active&&(e.code==="Space"||e.key==="Enter")){e.preventDefault();advanceStory();}});
 function storyPerson(c,x,y,scale,kind,wandGlow=false){
@@ -582,7 +584,7 @@ function storyPerson(c,x,y,scale,kind,wandGlow=false){
 }
 function storyDrawHands(c,w,h,blue){c.save();const sleeve=blue?"#263f75":"#334155",skin="#c18a6b";c.fillStyle=sleeve;c.beginPath();c.moveTo(0,h);c.lineTo(0,h-92);c.lineTo(w*.22,h-48);c.lineTo(w*.34,h);c.fill();c.beginPath();c.moveTo(w,h);c.lineTo(w,h-92);c.lineTo(w*.78,h-48);c.lineTo(w*.66,h);c.fill();c.fillStyle=skin;c.beginPath();c.ellipse(w*.27,h-64,40,20,-.16,0,7);c.ellipse(w*.73,h-64,40,20,.16,0,7);c.fill();c.restore();}
 function storyDrawBackground(c,w,h,art,now){
-  if(art==="arrival"||art==="teleport"){
+  if(art==="arrival"||art==="teleport"||art==="diagonal"){
     const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,"#293145");g.addColorStop(1,"#5a382a");c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle="#302725";c.fillRect(0,h*.62,w,h*.38);for(let i=0;i<8;i++){c.fillStyle=i%2?"#66503a":"#493729";c.fillRect(i*w/8,h*.16,5,h*.49);c.fillStyle="#d9bb77";c.fillRect(i*w/8+18,h*.2,58,35);c.fillStyle="#392e23";c.font="bold 12px Georgia";c.fillText(i%2?"CALDEIRÕES":"LIVROS",i*w/8+20,h*.225);}c.fillStyle="#1d2028";c.fillRect(w*.12,h*.63,w*.76,h*.15);c.fillStyle="#5a626a";c.fillRect(w*.28,h*.66,w*.12,h*.13);if(art==="teleport"){c.save();c.translate(w*.5,h*.5);for(let i=0;i<14;i++){const a=i*6.28/14+now/240,r=40+(i%4)*12;c.fillStyle=i%2?"#73e9ff":"#fff3a1";c.fillRect(Math.cos(a)*r,Math.sin(a)*r,5,5);}c.restore();}storyPerson(c,w*.75,h*.71,.9,"hagrid");
   }else if(["shop","spark","flame","bluewand","chooses"].includes(art)){
     c.fillStyle="#38271e";c.fillRect(0,0,w,h);c.fillStyle="#694b32";c.fillRect(0,h*.13,w,h*.65);for(let row=0;row<3;row++)for(let i=0;i<12;i++){const x=i*w/12;c.fillStyle=row%2?"#3a2a20":"#241d19";c.fillRect(x,h*(.13+row*.20),w/12-3,h*.17);for(let j=0;j<4;j++){c.fillStyle=["#8f724e","#7c6042","#ab865b"][j%3];c.fillRect(x+8+j*11,h*(.17+row*.20),4,31);}}c.fillStyle="#785737";c.fillRect(w*.13,h*.68,w*.74,h*.08);c.fillStyle="#a57b4c";c.fillRect(w*.10,h*.75,w*.80,h*.07);storyPerson(c,w*.74,h*.68,art==="shop"?1:.92,"ollivander");
@@ -595,12 +597,12 @@ function storyDrawBackground(c,w,h,art,now){
   }else{
     c.fillStyle="#211b31";c.fillRect(0,0,w,h);c.fillStyle="#473552";c.beginPath();c.moveTo(0,h*.46);c.quadraticCurveTo(w*.5,-h*.1,w,h*.46);c.lineTo(w,h);c.lineTo(0,h);c.fill();for(let i=0;i<26;i++){const x=(i*97)%w,y=(i*41)%(h*.55);c.fillStyle="#ffe6a5";c.beginPath();c.arc(x,y,2+(i%3),0,7);c.fill();}for(let i=0;i<4;i++){c.fillStyle=["#283f68","#633f28","#35482f","#694142"][i];c.fillRect(w*(.08+i*.22),h*.66,w*.18,h*.13);c.fillStyle="#d0b17a";c.fillRect(w*(.06+i*.22),h*.64,w*.22,h*.025);}storyPerson(c,w*.50,h*.65,.66,"mcg");
   }
-  if(art==="arrival"||art==="teleport")storyDrawHands(c,w,h,false);
+  if(art==="arrival"||art==="teleport"||art==="diagonal")storyDrawHands(c,w,h,false);
   if(art==="bluewand"||art==="chooses")storyDrawHands(c,w,h,false);
   if(art==="train"||art==="hermione")storyDrawHands(c,w,h,false);
   if(art==="castle"||art==="entrance"||art==="hall"||art==="robes")storyDrawHands(c,w,h,art==="robes");
 }
-function drawStory(now){const w=cv.width,h=cv.height;ctx.imageSmoothingEnabled=false;storyDrawBackground(ctx,w,h,storyBeats[story.index].art,now);const shade=ctx.createLinearGradient(0,h*.64,0,h);shade.addColorStop(0,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.25)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
+function drawStory(now){if(missionStage==="story"&&story.index<storyBeats.length-1&&now-story.sceneSeed>8500&&!document.hidden)advanceStory();const w=cv.width,h=cv.height;ctx.imageSmoothingEnabled=false;storyDrawBackground(ctx,w,h,storyBeats[story.index].art,now);const shade=ctx.createLinearGradient(0,h*.64,0,h);shade.addColorStop(0,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.25)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
 function isStoryTest(){return new URLSearchParams(location.search).get("story")==="1";}
 setInterval(updateMission,250);
 if(isStoryTest())setTimeout(()=>{started=true;hagrid.active=true;startHogwartsStory();},500);
