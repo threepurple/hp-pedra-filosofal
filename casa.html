@@ -30,6 +30,9 @@ body.touch.portrait #rotate{display:flex}
 .card.sel{background:#b8862b;color:#10101a}
 .card.off{opacity:.3;pointer-events:none}
 #hud{position:fixed;top:8px;left:10px;font-size:14px;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.4);border:1px solid #fff4;border-radius:8px;padding:5px 10px;display:none}
+#mission{position:fixed;top:44px;left:10px;max-width:230px;background:rgba(10,10,25,.72);border:1px solid #ffe08a;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;text-shadow:0 1px 3px #000}
+#mission b{color:#ffe08a;display:block;margin-bottom:3px}
+#mission .ok{color:#8dff9d}
 #room{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;letter-spacing:1px}
 #back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
 </style>
@@ -38,6 +41,7 @@ body.touch.portrait #rotate{display:flex}
 <canvas id="c"></canvas>
 <div id="room"></div>
 <div id="hud"></div>
+<div id="mission"></div>
 <a id="back" href="index.html#menu">⟵ Menu</a>
 <div id="lobby">
   <h2 id="lt">CO-OP</h2>
@@ -75,12 +79,12 @@ fillS(12,3,12,32);
 fillS(4,13,12,13); fillS(4,17,12,17); fillS(4,21,12,21);
 // portas
 fillS(12,8,12,9,false);   // quarto da mãe
-fillS(12,15,12,15,false); // banheiro 2
-fillS(12,19,12,19,false); // banheiro
+fillS(12,15,12,16,false); // banheiro 2
+fillS(12,19,12,20,false); // banheiro
 fillS(12,26,12,27,false); // quarto do Misael
 fillS(21,32,23,32,false); // porta da frente
 fillS(32,28,32,29,false); // porta para a oficina
-fillF(21,32,23,32,"concrete");fillF(12,8,12,9,"wood");fillF(12,15,12,15,"tile");fillF(12,19,12,19,"tile");fillF(12,26,12,27,"carpet");fillF(32,28,32,29,"concrete");
+fillF(21,32,23,32,"concrete");fillF(12,8,12,9,"wood");fillF(12,15,12,16,"tile");fillF(12,19,12,20,"tile");fillF(12,26,12,27,"carpet");fillF(32,28,32,29,"concrete");
 // oficina (fora da casa, canto inferior direito)
 fillS(33,25,41,25); fillS(33,33,41,33); fillS(41,25,41,33); fillS(33,26,33,26);fillS(33,30,33,32);
 fillF(33,28,33,29,"concrete");fillF(33,26,40,32,"concrete");fillS(33,26,33,27);fillS(33,30,33,32);fillS(33,28,33,29,false);
@@ -88,7 +92,8 @@ fillS(33,26,33,27,true);
 // móveis
 item(5,23,7,27,"bed"); item(9,22,11,23,"desk"); item(5,30,8,31,"wardrobe");
 item(5,5,8,8,"bed2"); item(10,4,11,6,"wardrobe");
-item(4,14,5,14,"sink"); item(10,15,11,16,"toilet"); item(4,18,5,18,"sink"); item(10,19,11,20,"toilet");
+item(4,14,5,16,"shower"); item(7,14,8,14,"sink2"); item(10,14,11,14,"toilet2");
+item(4,18,5,20,"shower"); item(7,18,8,18,"sink2"); item(10,18,11,18,"toilet2");
 item(14,4,15,5,"fridge"); item(17,4,18,5,"stove"); item(20,4,22,5,"sink"); item(25,7,29,9,"table");
 item(18,26,24,27,"sofa"); item(19,30,23,31,"tv"); item(18,19,24,23,"rugtable",false);
 item(35,27,39,28,"bench");
@@ -123,6 +128,37 @@ function box(x0,y0,x1,y1,c,edge="#222"){const X=x0*T,Y=y0*T,W=(x1-x0+1)*T,H=(y1-
 function drawItem(f){
   const{x0,y0,x1,y1,kind}=f;let X,Y,W,H;
   switch(kind){
+    case"shower":{X=x0*T;Y=y0*T;W=(x1-x0+1)*T;H=(y1-y0+1)*T;
+      const r=(c,x,y,w,h)=>{m.fillStyle=c;m.fillRect(X+x,Y+y,w,h);};
+      r("#9fb4bf",0,0,W,H);                 // moldura cromada
+      r("#e9f1f4",2,2,W-4,H-4);             // bandeja branca
+      r("#cfe0e8",3,H-12,W-6,9);            // degrau/frente
+      r("#bfeaff",3,3,W-6,H-16);            // piso molhado azul
+      for(let i=0;i<5;i++)r("#9ad4ee",6+i*5,6,2,2); // gotas
+      r("#5d6b73",W/2-2,H/2-3,5,5);r("#2c343a",W/2-1,H/2-2,3,3); // ralo
+      r("rgba(150,215,255,.38)",0,H-14,W,14);   // vidro da frente (translúcido)
+      r("#ffffff",0,H-14,W,1);r("#ffffff",0,H-14,1,14);r("#ffffff",W-1,H-14,1,14); // brilho do vidro
+      r("#7f949f",0,0,W,3);r("#7f949f",0,0,3,H);r("#7f949f",W-3,0,3,H); // trilhos
+      r("#d8dde0",3,3,10,3);r("#d8dde0",3,3,3,10);                      // cano do chuveiro
+      r("#3a4248",5,12,9,3);r("#c9d3d8",6,12,7,2);                      // ducha
+      r("#ffcf5a",W-9,H/2-3,4,6);                                       // registro
+      break;}
+    case"toilet2":{X=x0*T;Y=y0*T;W=(x1-x0+1)*T;
+      const r=(c,x,y,w,h)=>{m.fillStyle=c;m.fillRect(X+x,Y+y,w,h);};
+      r("#8a98a0",8,-8,16,9);r("#f7f7f7",9,-7,14,7);r("#dfe5e8",9,-1,14,1);  // caixa acoplada
+      r("#c9d3d8",14,-6,4,2);                                                // botão
+      r("#8a98a0",7,0,18,15);r("#f7f7f7",8,0,16,13);r("#fff",10,1,12,2);     // base/tampa
+      r("#dfe5e8",9,9,14,4);r("#c3cdd2",11,3,10,9);r("#8fd0f0",13,5,6,5);    // assento e água
+      r("#f7f7f7",10,13,12,2);
+      break;}
+    case"sink2":{X=x0*T;Y=y0*T;W=(x1-x0+1)*T;
+      const r=(c,x,y,w,h)=>{m.fillStyle=c;m.fillRect(X+x,Y+y,w,h);};
+      r("#7a8a94",7,-13,18,11);r("#cfeaf7",8,-12,16,9);r("#ffffff",10,-11,4,2);r("#eaf7fd",15,-9,5,2); // espelho
+      r("#6d4a2c",2,2,28,14);r("#8d6339",3,3,26,12);r("#e9e9e9",2,0,28,5);    // balcão e bancada
+      r("#a9b6bd",9,1,14,9);r("#d8f1fc",10,2,12,7);r("#8fd0f0",12,4,8,4);     // cuba e água
+      r("#9aa6ad",15,-1,2,4);r("#d9e1e5",14,-2,4,2);                           // torneira
+      r("#3b2814",10,12,5,2);r("#3b2814",17,12,5,2);                           // puxadores
+      break;}
     case"bed":case"bed2":[X,Y,W,H]=box(x0,y0,x1,y1,"#f0f0f0");m.fillStyle=kind==="bed"?"#3a62c9":"#b8456b";m.fillRect(X+3,Y+H*.35,W-6,H*.62);m.fillStyle="#fff";m.fillRect(X+6,Y+5,W-12,10);break;
     case"desk":[X,Y,W,H]=box(x0,y0,x1,y1,"#7b5230");m.fillStyle="#222";m.fillRect(X+W/2-10,Y+5,20,13);m.fillStyle="#4fd0ff";m.fillRect(X+W/2-8,Y+7,16,9);m.fillStyle="#333";m.fillRect(X+W/2-9,Y+22,18,5);break;
     case"wardrobe":[X,Y,W,H]=box(x0,y0,x1,y1,"#6e4a2a");m.fillStyle="#3b2814";m.fillRect(X+W/2-1,Y+3,2,H-6);m.fillStyle="#e6c46a";m.fillRect(X+W/2-5,Y+H/2,2,3);m.fillRect(X+W/2+3,Y+H/2,2,3);break;
@@ -144,6 +180,28 @@ furn.forEach(drawItem);
 // tapete na porta e plantas do quintal
 m.fillStyle="#7a2e2e";m.fillRect(21*T,31*T,3*T,T);
 for(const [x,y] of [[1,6],[1,20],[1,34],[36,8],[36,16],[28,36],[14,38],[6,40]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
+
+// ================= PORTAS =================
+const DOORS=[
+  {o:"v",x:12,y0:8,y1:9},{o:"v",x:12,y0:15,y1:16},{o:"v",x:12,y0:19,y1:20},{o:"v",x:12,y0:26,y1:27},
+  {o:"h",x:21,x1:23,y:32},{o:"v",x:32,y0:28,y1:29}];
+DOORS.forEach(d=>{d.a=0;});
+function drawDoors(dt){
+  for(const d of DOORS){
+    const L=d.o==="v"?(d.y1-d.y0+1)*T:(d.x1-d.x+1)*T;
+    const cx=d.o==="v"?d.x*T+8:(d.x+d.x1+1)/2*T, cy=d.o==="v"?(d.y0+d.y1+1)/2*T:d.y*T+8;
+    let near=false;for(const id in players){const q=players[id];if(Math.hypot(q.x-cx,q.y-cy)<L/2+22){near=true;break;}}
+    d.a+=((near?1:0)-d.a)*Math.min(1,dt*10);
+    const ang=d.a*Math.PI/2;
+    const hx=d.o==="v"?d.x*T+8:d.x*T, hy=d.o==="v"?d.y0*T:d.y*T+8;
+    const ex=d.o==="v"?hx+L*Math.sin(ang):hx+L*Math.cos(ang), ey=d.o==="v"?hy+L*Math.cos(ang):hy-L*Math.sin(ang);
+    ctx.lineCap="butt";
+    ctx.strokeStyle="#3b2814";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();
+    ctx.strokeStyle="#9a6a3c";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();
+    ctx.fillStyle="#e6c46a";ctx.fillRect(hx+(ex-hx)*.85-1.5,hy+(ey-hy)*.85-1.5,3,3); // maçaneta
+    ctx.fillStyle="#2a1a0c";ctx.fillRect(hx-2,hy-2,4,4); // dobradiça
+  }
+}
 
 // ================= PERSONAGENS =================
 const MODE=new URLSearchParams(location.search).get("mode")==="coop"?"coop":"solo";
@@ -184,6 +242,17 @@ function update(dt){
 function roomName(){const P=players[myId];const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
   return(cx>3&&cx<33&&cy>3&&cy<33)?"Corredor":"Quintal";}
 const roomEl=document.getElementById("room");
+// ================= MISSÃO =================
+const MISSAO=[["Quarto da mãe","Quarto da mãe"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina (pai?)"]];
+const visited=new Set();const missionEl=document.getElementById("mission");let missionDone=false;
+function updateMission(){
+  if(!started||!players[myId])return;
+  const r=roomName();if(MISSAO.some(m=>m[0]===r))visited.add(r);
+  const all=MISSAO.every(m=>visited.has(m[0]));
+  if(all)missionDone=true;
+  missionEl.innerHTML="<b>📋 Missão</b>"+(missionDone?"<span class='ok'>✔ Missão concluída!</span><br>Você olhou a casa toda. Ninguém por aqui: seus pais não estão em casa.":"Verifique se seus pais estão em casa:<br>"+MISSAO.map(m=>(visited.has(m[0])?"<span class='ok'>✔ ":"○ ")+m[1]+(visited.has(m[0])?"</span>":"")).join("<br>"));
+}
+setInterval(updateMission,300);
 function drawPlayer(q,now){
   const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
   const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
@@ -194,6 +263,7 @@ function drawPlayer(q,now){
   if(MODE==="coop"){ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.8)";
     ctx.strokeText(CHARS[q.char],q.x,q.y-SH-1);ctx.fillStyle=q.id===myId?"#ffe08a":"#fff";ctx.fillText(CHARS[q.char],q.x,q.y-SH-1);}
 }
+let lastDt=.016;
 function draw(now){
   cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="#05060c";ctx.fillRect(0,0,cv.width,cv.height);
@@ -202,12 +272,13 @@ function draw(now){
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
+  drawDoors(lastDt);
   Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
   ctx.restore();
   roomEl.textContent=roomName();
 }
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw(now);requestAnimationFrame(loop);}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;lastDt=dt;update(dt);draw(now);requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 
 // ================= CO-OP (WebRTC via PeerJS: celular e PC se conectam por código) =================
@@ -333,6 +404,7 @@ if(MODE==="coop"){
   sc.onerror=()=>msg("Não consegui carregar a conexão online. Verifique a internet.");document.head.appendChild(sc);
 }else{
   players.me=newPlayer("me","misael",0);started=true;
+  const at=new URLSearchParams(location.search).get("at");if(at){const[a,b]=at.split(",").map(Number);players.me.x=a*T;players.me.y=b*T;}
 }
 
 // ================= CONTROLES =================
