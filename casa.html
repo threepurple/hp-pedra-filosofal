@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Casa do Misael - teste top-down</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#05060c;font-family:Georgia,serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#dpad{position:fixed;left:18px;bottom:22px;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:6px}
+#dpad button{border:2px solid rgba(255,224,138,.8);background:rgba(20,20,40,.55);color:#ffe08a;font-size:26px;border-radius:14px}
+#dpad button.on{background:rgba(184,134,43,.8)}
+#room{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;letter-spacing:1px}
+#back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="room"></div>
+<a id="back" href="index.html">⟵ Menu</a>
+<div id="dpad">
+  <span></span><button data-k="up">▲</button><span></span>
+  <button data-k="left">◀</button><span></span><button data-k="right">▶</button>
+  <span></span><button data-k="down">▼</button><span></span>
+</div>
+<script>
+const N=64,T=16,ZOOM=3;
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");
+// ================= MAPA (planta do Misael, 1 célula = 16px) =================
+const solid=Array.from({length:N},()=>Array(N).fill(false));
+const floor=Array.from({length:N},()=>Array(N).fill("grass"));
+const furn=[];
+function fillS(x0,y0,x1,y1,v=true){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)solid[y][x]=v;}
+function fillF(x0,y0,x1,y1,t){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)floor[y][x]=t;}
+function item(x0,y0,x1,y1,kind,block=true){furn.push({x0,y0,x1,y1,kind});if(block)fillS(x0,y0,x1,y1);}
+
+// pisos
+fillF(11,6,51,57,"wood");
+fillF(13,8,20,27,"wood2");      // quarto da mãe
+fillF(13,30,20,32,"tile");      // banheiro 2
+fillF(13,35,20,38,"tile");      // banheiro
+fillF(13,41,20,55,"carpet");    // quarto do Misael
+fillF(23,8,49,22,"kitchen");    // cozinha
+fillF(56,55,62,59,"concrete");  // oficina
+// paredes da casa
+fillS(11,6,51,7); fillS(11,56,51,57); fillS(11,6,12,57); fillS(50,6,51,57);
+fillS(33,56,37,57,false);                     // porta da frente
+fillS(21,6,22,57);                            // divisória
+for(const [a,b] of [[15,17],[32,33],[37,38],[42,44]]) fillS(21,a,22,b,false); // portas internas
+fillS(11,28,21,29); fillS(11,34,21,34); fillS(11,39,21,40);               // paredes dos banheiros
+fillF(21,15,22,17,"wood");fillF(21,32,22,33,"tile");fillF(21,37,22,38,"tile");fillF(21,42,22,44,"carpet");
+fillF(33,56,37,57,"concrete");
+// balcão da cozinha
+item(32,23,50,27,"counter");
+// oficina
+fillS(55,53,63,54); fillS(55,60,63,61); fillS(63,53,63,61); fillS(55,53,55,58);
+fillF(55,55,55,59,"concrete");
+// móveis
+item(13,42,15,46,"bed"); item(18,41,20,43,"desk"); item(13,52,17,54,"wardrobe");
+item(14,9,17,13,"bed2"); item(18,9,20,11,"wardrobe");
+item(13,35,14,35,"sink"); item(19,36,20,37,"toilet"); item(13,30,14,30,"sink"); item(19,31,20,32,"toilet");
+item(24,8,25,10,"fridge"); item(27,8,28,10,"stove"); item(30,8,33,10,"sink"); item(38,13,43,17,"table");
+item(36,48,44,50,"sofa"); item(38,53,42,54,"tv"); item(38,43,42,45,"rugtable",false);
+item(57,55,62,56,"bench");
+
+const ROOMS=[[13,8,20,27,"Quarto da mãe"],[13,30,20,32,"Banheiro 2"],[13,35,20,38,"Banheiro"],[13,41,20,55,"Quarto do Misael"],
+  [23,8,49,22,"Cozinha"],[23,29,49,55,"Sala"],[56,55,62,59,"Oficina"]];
+
+// ================= TEXTURAS DE PIXEL ART =================
+const map=document.createElement("canvas");map.width=map.height=N*T;const m=map.getContext("2d");
+function rnd(x,y,s=0){let h=(x*374761393+y*668265263+s*1274126177)>>>0;h=(h^(h>>>13))*1274126177>>>0;return((h^(h>>>16))>>>0)/4294967295;}
+function drawFloor(t,x,y){
+  const px=x*T,py=y*T;
+  const base={grass:"#3d7a3a",wood:"#b07b45",wood2:"#9a6a3c",tile:"#8fc3dc",kitchen:"#e8e4d8",carpet:"#4a5a9c",concrete:"#8a8a90"}[t];
+  m.fillStyle=base;m.fillRect(px,py,T,T);
+  if(t==="grass"){for(let i=0;i<8;i++){m.fillStyle=rnd(x,y,i)>.5?"#4d8f47":"#2f6a2f";m.fillRect(px+(rnd(x,y,i+9)*14|0),py+(rnd(x,y,i+20)*14|0),2,2);}}
+  if(t==="wood"||t==="wood2"){m.fillStyle="rgba(0,0,0,.25)";m.fillRect(px,py+((y%2)?0:8),T,1);m.fillRect(px+((x*5+y*3)%16),py+((y%2)?0:8),1,8);
+    m.fillStyle="rgba(255,255,255,.08)";m.fillRect(px,py+3,T,1);}
+  if(t==="tile"||t==="kitchen"){m.fillStyle="rgba(0,0,0,.18)";m.fillRect(px,py,T,1);m.fillRect(px,py,1,T);if((x+y)%2){m.fillStyle="rgba(255,255,255,.18)";m.fillRect(px+1,py+1,T-1,T-1);}}
+  if(t==="carpet"){for(let i=0;i<6;i++){m.fillStyle="rgba(255,255,255,.10)";m.fillRect(px+(rnd(x,y,i)*14|0),py+(rnd(x,y,i+5)*14|0),2,1);}}
+  if(t==="concrete"){for(let i=0;i<4;i++){m.fillStyle="rgba(0,0,0,.12)";m.fillRect(px+(rnd(x,y,i)*14|0),py+(rnd(x,y,i+5)*14|0),2,2);}}
+}
+function drawWall(x,y){
+  const px=x*T,py=y*T;
+  m.fillStyle="#5b3f35";m.fillRect(px,py,T,T);
+  m.fillStyle="#7a5648";const off=(y%2)?0:8;
+  for(let r=0;r<2;r++){m.fillRect(px,py+r*8,T,1);}
+  m.fillRect(px+off%16,py,1,8);m.fillRect(px+(off+8)%16,py+8,1,8);
+  m.fillStyle="#8d6656";if(!(y>0&&solid[y-1]&&solid[y-1][x]))m.fillRect(px,py,T,3);
+  m.fillStyle="rgba(0,0,0,.25)";m.fillRect(px,py+T-2,T,2);
+}
+function box(x0,y0,x1,y1,c,edge="#222"){const X=x0*T,Y=y0*T,W=(x1-x0+1)*T,H=(y1-y0+1)*T;m.fillStyle=edge;m.fillRect(X+1,Y+1,W-2,H-2);m.fillStyle=c;m.fillRect(X+3,Y+3,W-6,H-6);return[X,Y,W,H];}
+function drawItem(f){
+  const{x0,y0,x1,y1,kind}=f;let X,Y,W,H;
+  switch(kind){
+    case"bed":case"bed2":[X,Y,W,H]=box(x0,y0,x1,y1,"#f0f0f0");m.fillStyle=kind==="bed"?"#3a62c9":"#b8456b";m.fillRect(X+3,Y+H*.35,W-6,H*.62);m.fillStyle="#fff";m.fillRect(X+6,Y+5,W-12,10);break;
+    case"desk":[X,Y,W,H]=box(x0,y0,x1,y1,"#7b5230");m.fillStyle="#222";m.fillRect(X+W/2-10,Y+5,20,13);m.fillStyle="#4fd0ff";m.fillRect(X+W/2-8,Y+7,16,9);m.fillStyle="#333";m.fillRect(X+W/2-9,Y+22,18,5);break;
+    case"wardrobe":[X,Y,W,H]=box(x0,y0,x1,y1,"#6e4a2a");m.fillStyle="#3b2814";m.fillRect(X+W/2-1,Y+3,2,H-6);m.fillStyle="#e6c46a";m.fillRect(X+W/2-5,Y+H/2,2,3);m.fillRect(X+W/2+3,Y+H/2,2,3);break;
+    case"sink":[X,Y,W,H]=box(x0,y0,x1,y1,"#dfe6ea");m.fillStyle="#7fb2d6";m.fillRect(X+4,Y+4,W-8,H-8);break;
+    case"toilet":[X,Y,W,H]=box(x0,y0,x1,y1,"#f4f4f4");m.fillStyle="#cfd8dc";m.fillRect(X+5,Y+6,W-10,H-12);break;
+    case"fridge":[X,Y,W,H]=box(x0,y0,x1,y1,"#cfd8dc");m.fillStyle="#90a4ae";m.fillRect(X+3,Y+H*.4,W-6,2);m.fillStyle="#455a64";m.fillRect(X+W-7,Y+8,2,8);break;
+    case"stove":[X,Y,W,H]=box(x0,y0,x1,y1,"#b0b0b8");m.fillStyle="#222";for(const [a,b] of[[.28,.3],[.72,.3],[.28,.7],[.72,.7]]){m.beginPath();m.arc(X+W*a,Y+H*b,5,0,7);m.fill();}break;
+    case"table":[X,Y,W,H]=box(x0,y0,x1,y1,"#9a6a3c");m.fillStyle="#c18b50";m.fillRect(X+4,Y+4,W-8,H-8);break;
+    case"sofa":[X,Y,W,H]=box(x0,y0,x1,y1,"#8a2f3b");m.fillStyle="#a8404d";m.fillRect(X+4,Y+H*.4,W-8,H*.5);break;
+    case"tv":[X,Y,W,H]=box(x0,y0,x1,y1,"#2a2a2e");m.fillStyle="#2a3a5a";m.fillRect(X+4,Y+4,W-8,H-8);break;
+    case"rugtable":m.fillStyle="rgba(140,50,60,.55)";m.fillRect(x0*T,y0*T,(x1-x0+1)*T,(y1-y0+1)*T);break;
+    case"counter":[X,Y,W,H]=box(x0,y0,x1,y1,"#6d4a2c");m.fillStyle="#d9d4c7";m.fillRect(X+3,Y+3,W-6,H-14);break;
+    case"bench":[X,Y,W,H]=box(x0,y0,x1,y1,"#7a7f87");m.fillStyle="#c04a2a";for(let i=0;i<4;i++)m.fillRect(X+8+i*22,Y+6,6,H-12);break;
+  }
+}
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){drawFloor(floor[y][x],x,y);}
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(solid[y][x]&&!furn.some(f=>x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1))drawWall(x,y);}
+furn.forEach(drawItem);
+// tapete na porta e plantas do quintal
+m.fillStyle="#7a2e2e";m.fillRect(33*T,54*T,5*T,T);
+for(const [x,y] of [[8,10],[8,30],[8,50],[54,12],[56,40],[44,60],[4,58]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
+
+// ================= PERSONAGEM =================
+const sheet=new Image();sheet.src="assets/sprites/misael_trouxa.png";
+const ROW={down:0,left:1,right:2,up:3};
+const P={x:16.5*T,y:49*T,dir:"down",moving:false,t:0};
+const SPEED=60, HW=0.28*T; // meia largura do "pé"
+const keys={up:false,down:false,left:false,right:false};
+function blocked(px,py){ // caixa dos pés
+  for(const [dx,dy] of [[-HW,-5],[HW,-5],[-HW,0],[HW,0]]){
+    const cx=Math.floor((px+dx)/T),cy=Math.floor((py+dy)/T);
+    if(cx<0||cy<0||cx>=N||cy>=N||solid[cy][cx])return true;}
+  return false;
+}
+function update(dt){
+  let vx=(keys.right?1:0)-(keys.left?1:0),vy=(keys.down?1:0)-(keys.up?1:0);
+  P.moving=!!(vx||vy);
+  if(P.moving){
+    if(Math.abs(vx)>=Math.abs(vy)&&vx)P.dir=vx>0?"right":"left";else P.dir=vy>0?"down":"up";
+    const l=Math.hypot(vx,vy);vx=vx/l*SPEED*dt;vy=vy/l*SPEED*dt;
+    if(!blocked(P.x+vx,P.y))P.x+=vx;
+    if(!blocked(P.x,P.y+vy))P.y+=vy;
+    P.t+=dt*8;
+  }else P.t=0;
+}
+function roomName(){const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
+  return(cx>11&&cx<51&&cy>6&&cy<57)?"Corredor":"Quintal";}
+const roomEl=document.getElementById("room");
+function draw(){
+  cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle="#05060c";ctx.fillRect(0,0,cv.width,cv.height);
+  const z=ZOOM*Math.max(1,Math.min(cv.width,cv.height)/420);
+  let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
+  ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
+  ctx.drawImage(map,0,0);
+  if(sheet.complete&&sheet.naturalWidth){
+    const frame=P.moving?[1,0,2,0][Math.floor(P.t)%4]:0, SH=30, SW=SH;
+    ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(P.x,P.y,6,2.5,0,0,7);ctx.fill();
+    ctx.drawImage(sheet,frame*64,ROW[P.dir]*64,64,64,P.x-SW/2*1.0-0,P.y-SH+1,SH,SH);
+  }
+  ctx.restore();
+  roomEl.textContent=roomName();
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+// ================= CONTROLES =================
+document.querySelectorAll("#dpad button").forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener("pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;b.classList.add("on");});
+  const up=e=>{keys[k]=false;b.classList.remove("on");};
+  b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);b.addEventListener("lostpointercapture",up);
+});
+const KM={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};
+addEventListener("keydown",e=>{if(KM[e.key]){keys[KM[e.key]]=true;e.preventDefault();}});
+addEventListener("keyup",e=>{if(KM[e.key])keys[KM[e.key]]=false;});
+</script>
+</body>
+</html>
