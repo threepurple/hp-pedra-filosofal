@@ -18,16 +18,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
 <body>
 <canvas id="c"></canvas>
 <div id="room"></div>
-<a id="back" href="index.html">⟵ Menu</a>
+<a id="back" href="index.html#menu">⟵ Menu</a>
 <div id="dpad">
   <span></span><button data-k="up">▲</button><span></span>
   <button data-k="left">◀</button><span></span><button data-k="right">▶</button>
   <span></span><button data-k="down">▼</button><span></span>
 </div>
 <script>
-const N=64,T=16,ZOOM=1.7;
+const N=44,T=16,ZOOM=2.2;
 const cv=document.getElementById("c"),ctx=cv.getContext("2d");
-// ================= MAPA (planta do Misael, 1 célula = 16px) =================
+// ================= MAPA (planta do Misael, 1 célula = 16px, paredes finas) =================
 const solid=Array.from({length:N},()=>Array(N).fill(false));
 const floor=Array.from({length:N},()=>Array(N).fill("grass"));
 const furn=[];
@@ -35,37 +35,42 @@ function fillS(x0,y0,x1,y1,v=true){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++
 function fillF(x0,y0,x1,y1,t){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)floor[y][x]=t;}
 function item(x0,y0,x1,y1,kind,block=true){furn.push({x0,y0,x1,y1,kind});if(block)fillS(x0,y0,x1,y1);}
 
-// pisos
-fillF(11,6,51,57,"wood");
-fillF(13,8,20,27,"wood2");      // quarto da mãe
-fillF(13,30,20,32,"tile");      // banheiro 2
-fillF(13,35,20,38,"tile");      // banheiro
-fillF(13,41,20,55,"carpet");    // quarto do Misael
-fillF(23,8,49,22,"kitchen");    // cozinha
-fillF(56,55,62,59,"concrete");  // oficina
-// paredes da casa
-fillS(11,6,51,7); fillS(11,56,51,57); fillS(11,6,12,57); fillS(50,6,51,57);
-fillS(33,56,37,57,false);                     // porta da frente
-fillS(21,6,22,57);                            // divisória
-for(const [a,b] of [[15,17],[32,33],[37,38],[42,44]]) fillS(21,a,22,b,false); // portas internas
-fillS(11,28,21,29); fillS(11,34,21,34); fillS(11,39,21,40);               // paredes dos banheiros
-fillF(21,15,22,17,"wood");fillF(21,32,22,33,"tile");fillF(21,37,22,38,"tile");fillF(21,42,22,44,"carpet");
-fillF(33,56,37,57,"concrete");
-// balcão da cozinha
-item(32,23,50,27,"counter");
-// oficina
-fillS(55,53,63,54); fillS(55,60,63,61); fillS(63,53,63,61); fillS(55,53,55,58);
-fillF(55,55,55,59,"concrete");
+// pisos da casa (interior x4..31, y4..31)
+fillF(3,3,32,32,"wood");
+fillF(4,4,11,12,"wood2");       // quarto da mãe
+fillF(4,14,11,16,"tile");       // banheiro 2
+fillF(4,18,11,20,"tile");       // banheiro
+fillF(4,22,11,31,"carpet");     // quarto do Misael
+fillF(13,4,31,11,"kitchen");    // cozinha
+fillF(34,27,39,31,"concrete");  // oficina
+// paredes externas (1 célula)
+fillS(3,3,32,3); fillS(3,32,32,32); fillS(3,3,3,32); fillS(32,3,32,32);
+// divisória entre quartos e sala
+fillS(12,3,12,32);
+// paredes horizontais dos quartos da esquerda
+fillS(4,13,12,13); fillS(4,17,12,17); fillS(4,21,12,21);
+// portas
+fillS(12,8,12,9,false);   // quarto da mãe
+fillS(12,15,12,15,false); // banheiro 2
+fillS(12,19,12,19,false); // banheiro
+fillS(12,26,12,27,false); // quarto do Misael
+fillS(21,32,23,32,false); // porta da frente
+fillS(32,28,32,29,false); // porta para a oficina
+fillF(21,32,23,32,"concrete");fillF(12,8,12,9,"wood");fillF(12,15,12,15,"tile");fillF(12,19,12,19,"tile");fillF(12,26,12,27,"carpet");fillF(32,28,32,29,"concrete");
+// oficina (fora da casa, canto inferior direito)
+fillS(33,25,41,25); fillS(33,33,41,33); fillS(41,25,41,33); fillS(33,26,33,26);fillS(33,30,33,32);
+fillF(33,28,33,29,"concrete");fillF(33,26,40,32,"concrete");fillS(33,26,33,27);fillS(33,30,33,32);fillS(33,28,33,29,false);
+fillS(33,26,33,27,true);
 // móveis
-item(13,42,15,46,"bed"); item(18,41,20,43,"desk"); item(13,52,17,54,"wardrobe");
-item(14,9,17,13,"bed2"); item(18,9,20,11,"wardrobe");
-item(13,35,14,35,"sink"); item(19,36,20,37,"toilet"); item(13,30,14,30,"sink"); item(19,31,20,32,"toilet");
-item(24,8,25,10,"fridge"); item(27,8,28,10,"stove"); item(30,8,33,10,"sink"); item(38,13,43,17,"table");
-item(36,48,44,50,"sofa"); item(38,53,42,54,"tv"); item(38,43,42,45,"rugtable",false);
-item(57,55,62,56,"bench");
+item(5,23,7,27,"bed"); item(9,22,11,23,"desk"); item(5,30,8,31,"wardrobe");
+item(5,5,8,8,"bed2"); item(10,4,11,6,"wardrobe");
+item(4,14,5,14,"sink"); item(10,15,11,16,"toilet"); item(4,18,5,18,"sink"); item(10,19,11,20,"toilet");
+item(14,4,15,5,"fridge"); item(17,4,18,5,"stove"); item(20,4,22,5,"sink"); item(25,7,29,9,"table");
+item(18,26,24,27,"sofa"); item(19,30,23,31,"tv"); item(18,19,24,23,"rugtable",false);
+item(35,27,39,28,"bench");
 
-const ROOMS=[[13,8,20,27,"Quarto da mãe"],[13,30,20,32,"Banheiro 2"],[13,35,20,38,"Banheiro"],[13,41,20,55,"Quarto do Misael"],
-  [23,8,49,22,"Cozinha"],[23,29,49,55,"Sala"],[56,55,62,59,"Oficina"]];
+const ROOMS=[[4,4,11,12,"Quarto da mãe"],[4,14,11,16,"Banheiro 2"],[4,18,11,20,"Banheiro"],[4,22,11,31,"Quarto do Misael"],
+  [13,4,31,11,"Cozinha"],[13,12,31,31,"Sala"],[34,26,40,32,"Oficina"]];
 
 // ================= TEXTURAS DE PIXEL ART =================
 const map=document.createElement("canvas");map.width=map.height=N*T;const m=map.getContext("2d");
@@ -113,13 +118,13 @@ for(let y=0;y<N;y++)for(let x=0;x<N;x++){drawFloor(floor[y][x],x,y);}
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(solid[y][x]&&!furn.some(f=>x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1))drawWall(x,y);}
 furn.forEach(drawItem);
 // tapete na porta e plantas do quintal
-m.fillStyle="#7a2e2e";m.fillRect(33*T,54*T,5*T,T);
-for(const [x,y] of [[8,10],[8,30],[8,50],[54,12],[56,40],[44,60],[4,58]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
+m.fillStyle="#7a2e2e";m.fillRect(21*T,31*T,3*T,T);
+for(const [x,y] of [[1,6],[1,20],[1,34],[36,8],[36,16],[28,36],[14,38],[6,40]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
 
 // ================= PERSONAGEM =================
 const sheet=new Image();sheet.src="assets/sprites/misael_trouxa.png";
 const ROW={down:0,left:1,right:2,up:3};
-const P={x:16.5*T,y:49*T,dir:"down",moving:false,t:0};
+const P={x:8*T,y:29*T,dir:"down",moving:false,t:0};
 const SPEED=60, HW=0.28*T; // meia largura do "pé"
 const keys={up:false,down:false,left:false,right:false};
 function blocked(px,py){ // caixa dos pés
@@ -140,7 +145,7 @@ function update(dt){
   }else P.t=0;
 }
 function roomName(){const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
-  return(cx>11&&cx<51&&cy>6&&cy<57)?"Corredor":"Quintal";}
+  return(cx>3&&cx<33&&cy>3&&cy<33)?"Corredor":"Quintal";}
 const roomEl=document.getElementById("room");
 function draw(){
   cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
@@ -150,7 +155,7 @@ function draw(){
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
   if(sheet.complete&&sheet.naturalWidth){
-    const frame=P.moving?[1,0,2,0][Math.floor(P.t)%4]:0, SH=30, SW=SH;
+    const frame=P.moving?[1,0,2,0][Math.floor(P.t)%4]:0, SH=26, SW=SH;
     ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(P.x,P.y,6,2.5,0,0,7);ctx.fill();
     ctx.drawImage(sheet,frame*64,ROW[P.dir]*64,64,64,P.x-SW/2*1.0-0,P.y-SH+1,SH,SH);
   }
