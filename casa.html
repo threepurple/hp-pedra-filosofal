@@ -67,6 +67,30 @@ body.touch.portrait #rotate{display:flex}
 #letterHint{text-align:center!important;font-size:12px!important;color:#655638;margin:6px 0 0!important}
 @media(max-height:520px){#letterOverlay{align-items:flex-start;padding:6px}#letterPaper{max-height:98dvh;padding:12px 18px}#letterTop{padding-bottom:7px}#letterPaper h2{margin:9px 0}#letterPaper p{margin:6px 0}#materials{line-height:1.3;margin-top:6px;margin-bottom:6px}}
 
+
+/* Mala, fala do Hagrid e desafio de Levioso */
+#questSpeech{position:fixed;left:50%;bottom:clamp(88px,14vh,130px);transform:translateX(-50%);z-index:30;width:min(92vw,540px);padding:13px 16px;border:2px solid #c49a50;border-radius:14px;background:rgba(12,13,22,.94);color:#fff2d2;text-align:center;font:clamp(15px,2.5vw,19px) Georgia,serif;line-height:1.4;box-shadow:0 7px 24px #0009;display:none;pointer-events:none}
+#questSpeech.on{display:block;animation:questPop .25s ease-out}
+@keyframes questPop{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+#trunkBtn{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:35;display:none;border:2px solid #f0ca76;border-radius:13px;padding:13px 18px;background:#47301a;color:#fff0c4;font:bold 16px Georgia,serif;box-shadow:0 5px 18px #0009;touch-action:manipulation}
+#trunkBtn.on{display:block}
+#spellPanel{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(3,5,12,.9);overflow-y:auto;touch-action:pan-y}
+#spellPanel.on{display:flex}
+#spellCard{width:min(760px,100%);max-height:96dvh;overflow:auto;background:linear-gradient(150deg,#ede0c3,#d5c197);border:4px double #6d542b;border-radius:12px;padding:clamp(15px,3vw,28px);color:#251d15;box-shadow:0 14px 60px #000;font-family:Georgia,serif}
+#spellCard h2{text-align:center;color:#342714;margin:2px 0 12px;font-size:clamp(22px,4vw,32px)}
+#spellCard p{line-height:1.45;margin:8px 0;font-size:clamp(14px,2.3vw,17px)}
+#spellQuote{text-align:center!important;font-size:clamp(19px,3.7vw,26px)!important;font-weight:bold;color:#31576d}
+.spellActions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.spellActions button,.spellControl{border:2px solid #62471d;border-radius:10px;padding:11px 15px;background:linear-gradient(#755a2b,#493314);color:#fff3d5;font:bold 15px Georgia,serif;cursor:pointer;touch-action:manipulation}
+.spellActions button:disabled{opacity:.55}
+#spellStatus{text-align:center;min-height:24px;color:#304c28;font-weight:bold}
+#drawArea{display:none;margin-top:12px}
+#drawArea.on{display:block}
+#spellCanvas{display:block;width:100%;height:clamp(170px,34vh,280px);border:2px solid #715d3c;border-radius:10px;background:radial-gradient(ellipse at 50% 30%,#243349,#101521 75%);touch-action:none}
+.drawTools{display:flex;gap:10px;justify-content:center;margin:10px 0 2px}
+#spellHelp{text-align:center;color:#5b4d35;font-size:13px!important}
+@media(max-height:520px){#spellPanel{padding:5px}#spellCard{max-height:99dvh;padding:10px 16px}#spellCard p{margin:5px 0}#spellCanvas{height:30vh}}
+
 </style>
 </head>
 <body>
@@ -84,6 +108,28 @@ body.touch.portrait #rotate{display:flex}
 </div>
 <div id="cutscene"><canvas id="cutCanvas"></canvas><div id="cutCaption"></div><button id="skipCut">Pular cena</button></div>
 <button id="letterBtn">✉ Pegar a carta</button>
+
+<div id="questSpeech" role="status"></div>
+<button id="trunkBtn">🧳 Tentar levantar a mala</button>
+<div id="spellPanel" aria-modal="true" role="dialog" aria-labelledby="spellTitle">
+  <section id="spellCard">
+    <h2 id="spellTitle">A mala está pesada!</h2>
+    <p id="spellHagrid">Hagrid tenta puxar a mala, mas ela nem sai do lugar. Ele entrega uma varinha para você:</p>
+    <p id="spellQuote">“Diga: Levioso!”</p>
+    <p>Você pode falar pelo microfone ou desenhar no quadro o caminho que a varinha faz.</p>
+    <div class="spellActions">
+      <button id="micSpell">🎙️ Falar “Levioso”</button>
+      <button id="showDraw">✍️ Desenhar o movimento</button>
+    </div>
+    <div id="spellStatus" aria-live="polite">Escolha como tentar o feitiço.</div>
+    <div id="drawArea">
+      <canvas id="spellCanvas" aria-label="Desenhe o movimento da varinha aqui"></canvas>
+      <p id="spellHelp">Faça um arco para cima e termine com um movimento rápido para a direita.</p>
+      <div class="drawTools"><button class="spellControl" id="clearSpell">Apagar</button><button class="spellControl" id="castSpell">Lançar feitiço</button></div>
+    </div>
+  </section>
+</div>
+
 <div id="letterOverlay" role="dialog" aria-modal="true" aria-labelledby="letterHeading">
   <article id="letterPaper">
     <header id="letterTop">
@@ -278,6 +324,9 @@ let myId="me",net=null;    // net: {role,peer,conns,conn,code}
 function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,char,x:sp[0]*T,y:sp[1]*T,tx:sp[0]*T,ty:sp[1]*T,dir:"down",moving:false,t:0};}
 const SPEED=60, HW=0.28*T;
 const keys={up:false,down:false,left:false,right:false};
+const hagrid={x:0,y:0,active:false,t:0};let hagridFollow=false,spellAttemptAt=0,questSpeechTimer=0,magicComplete=false;
+const trunkX=9*T,trunkY=29*T,trunkBtn=document.getElementById("trunkBtn"),spellPanel=document.getElementById("spellPanel"),spellStatus=document.getElementById("spellStatus"),questSpeech=document.getElementById("questSpeech");
+function setQuestSpeech(text,ms=4300){questSpeech.textContent=text;questSpeech.classList.add("on");clearTimeout(questSpeechTimer);questSpeechTimer=setTimeout(()=>questSpeech.classList.remove("on"),ms);}
 function blocked(px,py){
   // Porta da frente trancada durante a busca pelos pais.
   if(missionStage==="search"&&px>=21*T&&px<24*T&&py>=31*T)return true;
@@ -290,7 +339,7 @@ let started=false;
 function update(dt){
   if(!started)return;
   const P=players[myId];if(!P)return;
-  let vx=letterOverlay.classList.contains("on")?0:(keys.right?1:0)-(keys.left?1:0)+joy.x,vy=letterOverlay.classList.contains("on")?0:(keys.down?1:0)-(keys.up?1:0)+joy.y;
+  let vx=(letterOverlay.classList.contains("on")||spellPanel.classList.contains("on"))?0:(keys.right?1:0)-(keys.left?1:0)+joy.x,vy=(letterOverlay.classList.contains("on")||spellPanel.classList.contains("on"))?0:(keys.down?1:0)-(keys.up?1:0)+joy.y;
   const mag=Math.min(1,Math.hypot(vx,vy));
   P.moving=mag>0.05;
   if(P.moving){
@@ -300,6 +349,14 @@ function update(dt){
     if(!blocked(P.x,P.y+vy))P.y+=vy;
     P.t+=dt*8;
   }else P.t=0;
+  if(hagrid.active&&hagridFollow&&missionStage!=="spell"){
+    const dx=P.x-hagrid.x,dy=P.y-hagrid.y,dist=Math.hypot(dx,dy),want=39;
+    if(dist>want){const step=Math.min(dist-want,30*dt),mx=dx/dist*step,my=dy/dist*step;
+      if(!blocked(hagrid.x+mx,hagrid.y))hagrid.x+=mx;else if(!blocked(hagrid.x,hagrid.y+my))hagrid.y+=my;
+      if(dist>260){hagrid.x=P.x-dx/dist*want;hagrid.y=P.y-dy/dist*want;}
+      hagrid.t+=dt*5;
+    }else hagrid.t=0;
+  }
   // jogadores remotos: suaviza até a posição recebida
   for(const id in players){if(id===myId)continue;const q=players[id];
     const k=Math.min(1,dt*12);q.x+=(q.tx-q.x)*k;q.y+=(q.ty-q.y)*k;if(q.moving)q.t+=dt*8;else q.t=0;}
@@ -353,20 +410,88 @@ function updateMission(){
     const P=players[myId],dx=P.x/T-22.5,dy=P.y/T-30.5,near=Math.hypot(dx,dy)<2.8;
     letterBtn.classList.toggle("on",near);
     if(near&&letterBtn.dataset.auto==="1")takeLetter();
+  }else if(missionStage==="trunk-go"||missionStage==="trunk"){
+    letterBtn.classList.remove("on");const P=players[myId],inRoom=roomName()==="Quarto do Misael";
+    if(inRoom)missionStage="trunk";
+    const nearTrunk=Math.hypot(P.x-trunkX,P.y-trunkY)<T*2.15;
+    trunkBtn.classList.toggle("on",missionStage==="trunk"&&nearTrunk);
+    missionEl.innerHTML="<b>📋 Missão</b>"+(missionStage==="trunk"?"Chegue perto da mala e tente levantá-la.":"Vá ao seu quarto pegar a mala. Hagrid está seguindo você.");
+  }else if(missionStage==="spell"||missionStage==="complete"){
+    letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
+    missionEl.innerHTML=missionStage==="complete"?"<b>📋 Missão</b><span class='ok'>✔ Levioso! A mala está flutuando.</span>":"<b>📋 Missão</b>Use a varinha: fale “Levioso” ou desenhe o movimento.";
   }else{
-    letterBtn.classList.remove("on");
-    missionEl.innerHTML=missionStage==="arrived"?"<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>":"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
+    letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
+    missionEl.innerHTML=missionStage==="arrived"?"<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>":missionStage==="complete-old"?"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>":"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
   }
 }
 setInterval(updateMission,250);
 if(new URLSearchParams(location.search).get("cut")==="1")setTimeout(()=>{started=true;startCutscene();},400);
 if(new URLSearchParams(location.search).get("arrival")==="1")setTimeout(()=>{started=true;startArrivalScene();},500);
+if(new URLSearchParams(location.search).get("spell")==="1")setTimeout(()=>{started=true;missionStage="spell";hagrid.active=true;hagridFollow=false;hagrid.x=9*T+25;hagrid.y=29*T;spellPanel.classList.add("on");spellStatus.textContent="Teste: escolha fala ou desenho.";},500);
 const letterOverlay=document.getElementById("letterOverlay");
 function closeLetter(){if(!letterOverlay.classList.contains("on"))return;letterOverlay.classList.remove("on");Object.keys(keys).forEach(k=>keys[k]=false);startArrivalScene();}
 document.getElementById("closeLetter").addEventListener("click",closeLetter);
 letterOverlay.addEventListener("click",e=>{if(e.target===letterOverlay)closeLetter();});
 function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta de Hogwarts recebida!</span>";letterOverlay.classList.add("on");document.getElementById("closeLetter").focus({preventScroll:true});document.getElementById("letterPaper").scrollTop=0;}
 letterBtn.addEventListener("click",takeLetter);
+
+trunkBtn.addEventListener("click",()=>{
+  if(missionStage!=="trunk")return;
+  missionStage="spell";spellAttemptAt=performance.now();trunkBtn.classList.remove("on");
+  setQuestSpeech("Hagrid: Deixa comigo, vou tentar puxar!",1900);
+  setTimeout(()=>{
+    if(missionStage!=="spell")return;
+    spellPanel.classList.add("on");spellStatus.textContent="Escolha falar no microfone ou desenhar o movimento.";
+    setQuestSpeech("Hagrid: Não consigo mover essa mala. Toma, use minha varinha!",5000);
+  },1950);
+});
+const micBtn=document.getElementById("micSpell"),drawArea=document.getElementById("drawArea"),spellCanvas=document.getElementById("spellCanvas"),spellCtx=spellCanvas.getContext("2d");
+let recognition=null,spellDrawing=false,spellPoints=[];
+function finishLevioso(method){
+  if(magicComplete)return;magicComplete=true;missionStage="complete";hagridFollow=false;spellPanel.classList.remove("on");
+  spellStatus.textContent="Feitiço lançado!";setQuestSpeech(method==="voice"?"Hagrid: Isso! A mala flutuou! Muito bem!":"Hagrid: Muito bem! A mala flutuou!",6500);
+}
+function normSpeech(t){return (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").trim();}
+function startMicSpell(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){spellStatus.textContent="Esse navegador não tem reconhecimento de voz. Use o desenho da varinha.";drawArea.classList.add("on");resizeSpellCanvas();return;}
+  try{
+    recognition=new SR();recognition.lang="pt-BR";recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=4;
+    micBtn.disabled=true;spellStatus.textContent="Ouvindo… diga “Levioso”. Se o navegador pedir, permita o microfone.";
+    recognition.onresult=e=>{let got="";for(const r of e.results){for(let j=0;j<r.length;j++){got+=" "+r[j].transcript;}}
+      if(normSpeech(got).includes("levioso"))finishLevioso("voice");
+      else spellStatus.textContent="Não reconheci “Levioso”. Tente outra vez ou desenhe o movimento.";micBtn.disabled=false;};
+    recognition.onerror=e=>{spellStatus.textContent=e.error==="not-allowed"?"Microfone bloqueado. Você ainda pode desenhar o movimento da varinha.":"Não consegui ouvir. Tente de novo ou desenhe o movimento.";micBtn.disabled=false;};
+    recognition.onend=()=>{micBtn.disabled=false;if(spellPanel.classList.contains("on")&&spellStatus.textContent==="Ouvindo… diga “Levioso”. Se o navegador pedir, permita o microfone.")spellStatus.textContent="Não ouvi a palavra. Tente de novo ou desenhe o movimento.";};
+    recognition.start();
+  }catch(e){micBtn.disabled=false;spellStatus.textContent="Não foi possível abrir o microfone neste navegador. Use o desenho.";drawArea.classList.add("on");resizeSpellCanvas();}
+}
+micBtn.addEventListener("click",startMicSpell);
+document.getElementById("showDraw").addEventListener("click",()=>{drawArea.classList.add("on");spellStatus.textContent="Desenhe o gesto no quadro e toque em Lançar feitiço.";resizeSpellCanvas();});
+function resizeSpellCanvas(){
+  const r=spellCanvas.getBoundingClientRect();if(!r.width||!r.height)return;
+  const dpr=window.devicePixelRatio||1;spellCanvas.width=Math.round(r.width*dpr);spellCanvas.height=Math.round(r.height*dpr);spellCtx.setTransform(dpr,0,0,dpr,0,0);drawSpellGuide();
+}
+function drawSpellGuide(){
+  const r=spellCanvas.getBoundingClientRect(),w=r.width,h=r.height;if(!w||!h)return;
+  spellCtx.clearRect(0,0,w,h);spellCtx.save();spellCtx.setLineDash([5,8]);spellCtx.lineWidth=3;spellCtx.strokeStyle="rgba(200,222,246,.38)";spellCtx.beginPath();spellCtx.moveTo(w*.17,h*.76);spellCtx.bezierCurveTo(w*.18,h*.17,w*.53,h*.19,w*.62,h*.66);spellCtx.quadraticCurveTo(w*.7,h*.91,w*.86,h*.26);spellCtx.stroke();spellCtx.setLineDash([]);spellCtx.fillStyle="rgba(235,218,172,.82)";spellCtx.font="14px Georgia";spellCtx.textAlign="left";spellCtx.fillText("comece",w*.1,h*.92);spellCtx.textAlign="right";spellCtx.fillText("termine →",w*.93,h*.2);spellCtx.restore();
+}
+function spellCanvasPos(e){const r=spellCanvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};}
+spellCanvas.addEventListener("pointerdown",e=>{e.preventDefault();spellDrawing=true;spellPoints=[spellCanvasPos(e)];spellCanvas.setPointerCapture(e.pointerId);drawSpellGuide();});
+spellCanvas.addEventListener("pointermove",e=>{if(!spellDrawing)return;const p=spellCanvasPos(e),prev=spellPoints[spellPoints.length-1];spellPoints.push(p);const r=spellCanvas.getBoundingClientRect();spellCtx.strokeStyle="#e8f7ff";spellCtx.lineWidth=5;spellCtx.lineCap="round";spellCtx.lineJoin="round";spellCtx.shadowColor="#93d5ff";spellCtx.shadowBlur=12;spellCtx.beginPath();spellCtx.moveTo(prev.x*r.width,prev.y*r.height);spellCtx.lineTo(p.x*r.width,p.y*r.height);spellCtx.stroke();spellCtx.shadowBlur=0;});
+function endSpellDraw(){spellDrawing=false;}
+spellCanvas.addEventListener("pointerup",endSpellDraw);spellCanvas.addEventListener("pointercancel",endSpellDraw);
+document.getElementById("clearSpell").addEventListener("click",()=>{spellPoints=[];drawSpellGuide();spellStatus.textContent="Quadro apagado. Faça o gesto e tente de novo.";});
+document.getElementById("castSpell").addEventListener("click",()=>{
+  if(spellPoints.length<16){spellStatus.textContent="Faça um traço maior, como o caminho pontilhado.";return;}
+  const xs=spellPoints.map(p=>p.x),ys=spellPoints.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  let length=0,turns=0,lastDir=0,prevD=0;
+  for(let i=1;i<spellPoints.length;i++){const a=spellPoints[i-1],b=spellPoints[i],dx=b.x-a.x,dy=b.y-a.y;length+=Math.hypot(dx,dy);const dir=Math.atan2(dy,dx);if(i>2){let delta=dir-prevD;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;if(Math.abs(delta)>.33)turns++;}prevD=dir;}
+  const start=spellPoints[0],end=spellPoints[spellPoints.length-1],ok=(maxX-minX)>.42&&(maxY-minY)>.24&&length>.65&&turns>=2&&end.x>start.x+.12&&end.y<start.y+.4;
+  if(ok)finishLevioso("draw");else spellStatus.textContent="Quase! Tente seguir o arco pontilhado e finalize com um movimento para a direita.";
+});
+window.addEventListener("resize",()=>{if(drawArea.classList.contains("on"))resizeSpellCanvas();});
+
 addEventListener("keydown",e=>{if((e.key==="e"||e.key==="E"||e.key===" ")&&missionStage==="letter")takeLetter();});
 // ---------- CUTSCENE v2: planos com cortes, zoom e vista diagonal ----------
 let sfxDone={};
@@ -600,8 +725,10 @@ function startArrivalScene(){
 }
 function finishArrivalScene(){
   if(!arrivalActive)return;
-  arrivalActive=false;missionStage="arrived";cancelAnimationFrame(cutRAF);document.getElementById("cutscene").classList.remove("on");cutCaption.textContent="";stopWind();
-  missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>";
+  arrivalActive=false;missionStage="trunk-go";cancelAnimationFrame(cutRAF);document.getElementById("cutscene").classList.remove("on");cutCaption.textContent="";stopWind();
+  const P=players[myId];if(P){hagrid.x=P.x+34;hagrid.y=P.y-16;hagrid.active=true;hagridFollow=true;}
+  missionEl.innerHTML="<b>📋 Missão</b>Vá ao seu quarto pegar a mala. Hagrid vai com você.";
+  setQuestSpeech("Hagrid: Vamos pegar sua mala. Eu vou atrás de você.",5600);
 }
 function drawArrivalRoom(c,W,H,t){
   const wall=c.createLinearGradient(0,0,0,H*.72);wall.addColorStop(0,"#252b35");wall.addColorStop(.72,"#4b3a30");wall.addColorStop(1,"#211b1a");c.fillStyle=wall;c.fillRect(0,0,W,H);
@@ -709,6 +836,36 @@ function drawArrivalScene(now){
   cutRAF=requestAnimationFrame(drawArrivalScene);
 }
 
+
+function drawTrunk(now){
+  if(missionStage!=="trunk"&&missionStage!=="trunk-go"&&missionStage!=="spell"&&missionStage!=="complete")return;
+  const x=trunkX,y=trunkY,lev=magicComplete?Math.sin(now/330)*7:0,shake=missionStage==="spell"&&!magicComplete?Math.sin((performance.now()-spellAttemptAt)/42)*2.3:0;
+  ctx.save();ctx.translate(x+shake,y-lev);
+  if(magicComplete){const glow=ctx.createRadialGradient(0,-8,2,0,-8,38);glow.addColorStop(0,"rgba(170,224,255,.42)");glow.addColorStop(1,"rgba(170,224,255,0)");ctx.fillStyle=glow;ctx.fillRect(-40,-45,80,65);}
+  ctx.fillStyle="rgba(0,0,0,.38)";ctx.beginPath();ctx.ellipse(0,7,19,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#51331f";ctx.fillRect(-17,-11,34,17);ctx.fillStyle="#895a34";ctx.fillRect(-15,-9,30,13);
+  ctx.fillStyle="#b17a48";ctx.fillRect(-15,-9,30,3);ctx.fillRect(-15,2,30,2);
+  ctx.fillStyle="#d1b56c";ctx.fillRect(-3,-9,6,13);ctx.fillRect(-13,-12,5,3);ctx.fillRect(8,-12,5,3);
+  ctx.strokeStyle=magicComplete?"#b8f3ff":"#352316";ctx.lineWidth=1.5;ctx.strokeRect(-16,-10,32,16);
+  ctx.restore();
+}
+function drawHagridMap(){
+  if(!hagrid.active)return;
+  const x=hagrid.x,y=hagrid.y,bob=hagrid.t?Math.sin(hagrid.t*2)*1.1:0;
+  ctx.save();ctx.translate(x,y+bob);
+  ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.ellipse(0,1,8,3,0,0,Math.PI*2);ctx.fill();
+  // Casaco grande em pixel art
+  ctx.fillStyle="#382a21";ctx.fillRect(-7,-17,14,16);ctx.fillStyle="#58402c";ctx.fillRect(-6,-16,12,13);ctx.fillStyle="#2f261f";ctx.fillRect(-2,-15,4,13);
+  // Cabeça e cabelo
+  ctx.fillStyle="#b9825f";ctx.fillRect(-4,-24,8,8);ctx.fillStyle="#3b2c23";ctx.fillRect(-5,-26,10,4);ctx.fillRect(-5,-23,2,7);ctx.fillRect(3,-23,2,7);
+  // Barba espessa, olhos e cinto
+  ctx.fillStyle="#38291f";ctx.fillRect(-4,-19,8,5);ctx.fillStyle="#e2c17b";ctx.fillRect(-1,-9,2,2);
+  ctx.fillStyle="#211b18";ctx.fillRect(-2,-22,1,1);ctx.fillRect(2,-22,1,1);
+  ctx.fillStyle="#a77b4d";ctx.fillRect(-7,-11,14,2);
+  ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="#17120f";ctx.strokeText("Hagrid",0,-28);ctx.fillStyle="#fff0ca";ctx.fillText("Hagrid",0,-28);
+  ctx.restore();
+}
+
 function drawPlayer(q,now){
   const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
   const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
@@ -728,7 +885,7 @@ function draw(now){
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
-  drawDoors(lastDt);
+  drawDoors(lastDt);drawTrunk(now);drawHagridMap();
   Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
   ctx.restore();
   roomEl.textContent=roomName();
@@ -884,6 +1041,7 @@ document.addEventListener("pointerdown",()=>{
 const KM={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 addEventListener("keydown",e=>{
   if(e.target&&e.target.tagName==="INPUT")return;
+  if(spellPanel.classList.contains("on")){if(e.key==="Escape")spellStatus.textContent="Use o microfone ou desenhe o gesto para continuar.";return;}
   if(letterOverlay.classList.contains("on")){if(e.key==="Escape")closeLetter();return;}
   if(arrivalActive){if(e.key==="Escape")finishArrivalScene();return;}
   if(!KM[e.key])return;
