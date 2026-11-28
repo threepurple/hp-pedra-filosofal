@@ -33,6 +33,13 @@ body.touch.portrait #rotate{display:flex}
 #mission{position:fixed;top:44px;left:10px;max-width:230px;background:rgba(10,10,25,.72);border:1px solid #ffe08a;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;text-shadow:0 1px 3px #000}
 #mission b{color:#ffe08a;display:block;margin-bottom:3px}
 #mission .ok{color:#8dff9d}
+#cutscene{position:fixed;inset:0;z-index:70;background:#090e1a;display:none;color:#fff}
+#cutscene.on{display:block}
+#cutCanvas{width:100%;height:100%;image-rendering:auto;touch-action:none}
+#cutCaption{position:absolute;left:6%;right:6%;bottom:8%;text-align:center;font-size:clamp(17px,3.6vw,26px);text-shadow:0 2px 8px #000;background:linear-gradient(transparent,rgba(0,0,0,.65));padding:22px 10px 8px;pointer-events:none}
+#skipCut{position:absolute;right:14px;top:14px;border:1px solid #fff8;background:#101522aa;color:#fff;padding:8px 12px;border-radius:8px;font:inherit;cursor:pointer}
+#letterBtn{position:fixed;right:22px;bottom:28px;display:none;z-index:8;border:2px solid #ffe08a;background:#4c2c0b;color:#fff0bd;padding:13px 18px;border-radius:14px;font:inherit;font-weight:bold;box-shadow:0 4px 12px #0009}
+#letterBtn.on{display:block}
 #room{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;letter-spacing:1px}
 #back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
 </style>
@@ -50,6 +57,8 @@ body.touch.portrait #rotate{display:flex}
   <div id="lmsg"></div>
   <a href="index.html#menu" style="color:#ffe08a;font-size:14px;text-decoration:underline">⟵ Voltar ao menu</a>
 </div>
+<div id="cutscene"><canvas id="cutCanvas"></canvas><div id="cutCaption"></div><button id="skipCut">Pular cena</button></div>
+<button id="letterBtn">✉ Pegar a carta</button>
 <div id="rotate"><div class="ph">📱</div><div>Gire o celular na horizontal<br>para jogar</div></div>
 <div id="joy"><div id="knob"></div></div>
 <script>
@@ -177,8 +186,8 @@ function drawItem(f){
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){drawFloor(floor[y][x],x,y);}
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(solid[y][x]&&!furn.some(f=>x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1))drawWall(x,y);}
 furn.forEach(drawItem);
-// tapete na porta e plantas do quintal
-m.fillStyle="#7a2e2e";m.fillRect(21*T,31*T,3*T,T);
+// caminho de pedra na entrada: sem tapete nem obstáculo no meio da porta
+m.fillStyle="#9b927d";m.fillRect(21*T,31*T,3*T,T);m.fillStyle="#c4baa1";m.fillRect(21*T,31*T,3*T,2);
 for(const [x,y] of [[1,6],[1,20],[1,34],[36,8],[36,16],[28,36],[14,38],[6,40]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
 
 // ================= PORTAS =================
@@ -190,7 +199,9 @@ function drawDoors(dt){
   for(const d of DOORS){
     const L=d.o==="v"?(d.y1-d.y0+1)*T:(d.x1-d.x+1)*T;
     const cx=d.o==="v"?d.x*T+8:(d.x+d.x1+1)/2*T, cy=d.o==="v"?(d.y0+d.y1+1)/2*T:d.y*T+8;
-    let near=false;for(const id in players){const q=players[id];if(Math.hypot(q.x-cx,q.y-cy)<L/2+22){near=true;break;}}
+    let near=false;
+    const front=d.o==="h"&&d.y===32;
+    if(!(front&&missionStage==="search"))for(const id in players){const q=players[id];if(Math.hypot(q.x-cx,q.y-cy)<L/2+22){near=true;break;}}
     d.a+=((near?1:0)-d.a)*Math.min(1,dt*10);
     const ang=d.a*Math.PI/2;
     const hx=d.o==="v"?d.x*T+8:d.x*T, hy=d.o==="v"?d.y0*T:d.y*T+8;
@@ -216,6 +227,8 @@ function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,c
 const SPEED=60, HW=0.28*T;
 const keys={up:false,down:false,left:false,right:false};
 function blocked(px,py){
+  // Porta da frente trancada durante a busca pelos pais.
+  if(missionStage==="search"&&px>=21*T&&px<24*T&&py>=31*T)return true;
   for(const [dx,dy] of [[-HW,-5],[HW,-5],[-HW,0],[HW,0]]){
     const cx=Math.floor((px+dx)/T),cy=Math.floor((py+dy)/T);
     if(cx<0||cy<0||cx>=N||cy>=N||solid[cy][cx])return true;}
@@ -242,17 +255,156 @@ function update(dt){
 function roomName(){const P=players[myId];const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
   return(cx>3&&cx<33&&cy>3&&cy<33)?"Corredor":"Quintal";}
 const roomEl=document.getElementById("room");
-// ================= MISSÃO =================
-const MISSAO=[["Quarto da mãe","Quarto da mãe"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina (pai?)"]];
-const visited=new Set();const missionEl=document.getElementById("mission");let missionDone=false;
-function updateMission(){
-  if(!started||!players[myId])return;
-  const r=roomName();if(MISSAO.some(m=>m[0]===r))visited.add(r);
-  const all=MISSAO.every(m=>visited.has(m[0]));
-  if(all)missionDone=true;
-  missionEl.innerHTML="<b>📋 Missão</b>"+(missionDone?"<span class='ok'>✔ Missão concluída!</span><br>Você olhou a casa toda. Ninguém por aqui: seus pais não estão em casa.":"Verifique se seus pais estão em casa:<br>"+MISSAO.map(m=>(visited.has(m[0])?"<span class='ok'>✔ ":"○ ")+m[1]+(visited.has(m[0])?"</span>":"")).join("<br>"));
+// ================= MISSÕES / CUTSCENE =================
+const MISSAO=[["Quarto da mãe","Quarto da mãe"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina"]];
+const visited=new Set();const missionEl=document.getElementById("mission");let missionStage="search"; // search -> letter -> done
+let cutActive=false,cutStarted=0,cutCtx=null,cutCanvas=document.getElementById("cutCanvas"),cutCaption=document.getElementById("cutCaption");
+let cutRAF=0,windCtx=null,windGain=null,windSource=null,windFilter=null;
+const letterBtn=document.getElementById("letterBtn");
+function playWind(){
+  try{
+    windCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const n=windCtx.sampleRate*2,buf=windCtx.createBuffer(1,n,windCtx.sampleRate),data=buf.getChannelData(0);
+    for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*(.25+.75*Math.sin(Math.PI*i/n));
+    windSource=windCtx.createBufferSource();windSource.buffer=buf;windSource.loop=true;
+    windFilter=windCtx.createBiquadFilter();windFilter.type="lowpass";windFilter.frequency.value=520;
+    windGain=windCtx.createGain();windGain.gain.value=.0001;
+    windSource.connect(windFilter);windFilter.connect(windGain);windGain.connect(windCtx.destination);windSource.start();
+    windGain.gain.setTargetAtTime(.13,windCtx.currentTime,.8);
+  }catch(e){}
 }
-setInterval(updateMission,300);
+function stopWind(){try{if(windGain)windGain.gain.setTargetAtTime(.0001,windCtx.currentTime,.25);setTimeout(()=>{try{windSource.stop();windCtx.close();}catch(e){}},900);}catch(e){}}
+function owlCall(){try{if(!windCtx)return;const now=windCtx.currentTime;[0,.28,.68].forEach((dt,i)=>{const o=windCtx.createOscillator(),g=windCtx.createGain();o.type="sine";o.frequency.setValueAtTime(720-i*60,now+dt);o.frequency.exponentialRampToValueAtTime(390-i*25,now+dt+.32);g.gain.setValueAtTime(.0001,now+dt);g.gain.linearRampToValueAtTime(.12,now+dt+.04);g.gain.exponentialRampToValueAtTime(.0001,now+dt+.34);o.connect(g);g.connect(windCtx.destination);o.start(now+dt);o.stop(now+dt+.36);});}catch(e){}}
+function startCutscene(){
+  if(cutActive||missionStage!=="search")return;
+  cutActive=true;cutStarted=performance.now();document.getElementById("cutscene").classList.add("on");
+  letterBtn.classList.remove("on");
+  try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+  playWind();cancelAnimationFrame(cutRAF);cutRAF=requestAnimationFrame(drawCutscene);
+}
+function finishCutscene(){
+  cutActive=false;cancelAnimationFrame(cutRAF);document.getElementById("cutscene").classList.remove("on");stopWind();
+  missionStage="letter";visited.clear();
+  missionEl.innerHTML="<b>📋 Missão</b>Vá até a porta da frente e pegue a carta misteriosa.";
+}
+document.getElementById("skipCut").onclick=finishCutscene;
+function updateMission(){
+  if(!started||!players[myId]||cutActive)return;
+  if(missionStage==="search"){
+    const r=roomName();if(MISSAO.some(m=>m[0]===r))visited.add(r);
+    const all=MISSAO.every(m=>visited.has(m[0]));
+    missionEl.innerHTML="<b>📋 Missão</b>Verifique se seus pais estão em casa:<br>"+MISSAO.map(m=>(visited.has(m[0])?"<span class='ok'>✔ ":"○ ")+m[1]+(visited.has(m[0])?"</span>":"")).join("<br>"));
+    if(all)setTimeout(()=>{if(missionStage==="search"&&!cutActive)startCutscene();},900);
+  }else if(missionStage==="letter"){
+    missionEl.innerHTML="<b>📋 Missão</b>Vá até a porta da frente e pegue a carta misteriosa.";
+    const P=players[myId],dx=P.x/T-22.5,dy=P.y/T-30.5,near=Math.hypot(dx,dy)<2.8;
+    letterBtn.classList.toggle("on",near);
+    if(near&&letterBtn.dataset.auto==="1")takeLetter();
+  }else{
+    letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
+  }
+}
+setInterval(updateMission,250);
+function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";}
+letterBtn.addEventListener("click",takeLetter);
+addEventListener("keydown",e=>{if((e.key==="e"||e.key==="E"||e.key===" ")&&missionStage==="letter")takeLetter();});
+function drawCutscene(now){
+  if(!cutActive)return;
+  const w=cutCanvas.width=Math.max(1,innerWidth*devicePixelRatio),h=cutCanvas.height=Math.max(1,innerHeight*devicePixelRatio),c=cutCtx=cutCanvas.getContext("2d");
+  c.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);const W=innerWidth,H=innerHeight,t=(now-cutStarted)/1000;
+  c.clearRect(0,0,W,H);
+  // timelined beats: 0-4 empty sky; 4-9 cloud/owl; 9-13 dive; 13-21 frontal delivery; 21-24 rooftop; 24-27 title
+  const scene=t<4?0:t<9?1:t<13?2:t<21?3:t<24?4:5;
+  if(scene<=2)drawSkyShot(c,W,H,t,scene);
+  else drawHouseShot(c,W,H,t,scene);
+  if(scene===1)cutCaption.textContent="";
+  else if(scene===2)cutCaption.textContent="Uma coruja corta o céu carregando uma carta...";
+  else if(scene===3)cutCaption.textContent=t<17?"A carta procura a entrada da casa...":"A mensagem atravessa a caixa de correio.";
+  else if(scene===4)cutCaption.textContent="A coruja pousa no telhado e pia.";
+  else cutCaption.textContent="";
+  if(scene===4&&t>21.4&&t<21.55)owlCall();
+  if(scene===5){const a=Math.min(1,(t-24)/1);c.fillStyle=`rgba(0,0,0,${a*.88})`;c.fillRect(0,0,W,H);if(t>25){c.textAlign="center";c.textBaseline="middle";c.font=`bold ${Math.min(38,W*.07)}px Georgia`;c.fillStyle="#f5e6bf";c.shadowColor="#d3aa58";c.shadowBlur=16;c.fillText("SEUS PAIS NÃO ESTÃO EM CASA",W/2,H*.46);c.shadowBlur=0;c.font=`${Math.min(18,W*.035)}px Georgia`;c.fillStyle="#d4c6a2";c.fillText("Mas uma carta chegou para você...",W/2,H*.56);}}
+  if(t>=28){finishCutscene();return;}
+  cutRAF=requestAnimationFrame(drawCutscene);
+}
+function drawCloudShape(c,x,y,s,a,col="#cad0d5"){
+  c.save();c.globalAlpha=a;c.fillStyle=col;c.beginPath();c.ellipse(x,y,s*.58,s*.22,0,0,Math.PI*2);c.ellipse(x-s*.3,y-s*.08,s*.27,s*.23,0,0,Math.PI*2);c.ellipse(x,y-s*.18,s*.33,s*.31,0,0,Math.PI*2);c.ellipse(x+s*.31,y-s*.05,s*.3,s*.22,0,0,Math.PI*2);c.fill();c.restore();
+}
+function drawOwl(c,x,y,s,wing,letter=true){
+  c.save();c.translate(x,y);c.scale(s,s);
+  // tail and body
+  c.fillStyle="#49382c";c.beginPath();c.moveTo(-8,12);c.lineTo(-19,21);c.lineTo(-10,8);c.fill();
+  c.fillStyle="#795c42";c.beginPath();c.ellipse(0,3,14,19,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#f0dfb8";c.beginPath();c.ellipse(0,7,9,12,0,0,Math.PI*2);c.fill();
+  // wings flap
+  c.fillStyle="#5b4534";c.save();c.translate(-9,0);c.rotate(-wing);c.beginPath();c.ellipse(-12,-1,15,5,.1,0,Math.PI*2);c.fill();c.restore();
+  c.save();c.translate(9,0);c.rotate(wing);c.beginPath();c.ellipse(12,-1,15,5,-.1,0,Math.PI*2);c.fill();c.restore();
+  // face disks, eyes, beak
+  c.fillStyle="#d2b98e";c.beginPath();c.arc(-5,-5,6,0,Math.PI*2);c.arc(5,-5,6,0,Math.PI*2);c.fill();
+  c.fillStyle="#f6d34a";c.beginPath();c.arc(-5,-5,2.6,0,Math.PI*2);c.arc(5,-5,2.6,0,Math.PI*2);c.fill();
+  c.fillStyle="#171313";c.beginPath();c.arc(-5,-5,1,0,Math.PI*2);c.arc(5,-5,1,0,Math.PI*2);c.fill();
+  c.fillStyle="#e58b28";c.beginPath();c.moveTo(0,-1);c.lineTo(-2,3);c.lineTo(2,3);c.fill();
+  if(letter){c.save();c.translate(19,7);c.rotate(.16);c.fillStyle="#d7bd7d";c.fillRect(0,0,11,7);c.strokeStyle="#8a1c22";c.lineWidth=.7;c.strokeRect(1,1,9,5);c.fillStyle="#8a1c22";c.beginPath();c.arc(5.5,3.5,1.5,0,7);c.fill();c.restore();}
+  c.restore();
+}
+function drawSkyShot(c,W,H,t,scene){
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"#758ba8");g.addColorStop(.55,"#b6b9bc");g.addColorStop(1,"#e0d5c2");c.fillStyle=g;c.fillRect(0,0,W,H);
+  // layered distant clouds
+  for(let i=0;i<7;i++){const x=((i*W/5-t*(i%2?9:4))%(W+240)+W+240)%(W+240)-100;drawCloudShape(c,x,H*(.17+(i%3)*.12),W*.2,.23+(i%3)*.05,i%2?"#e1e1df":"#c3c8cc");}
+  // lower soft cloud horizon
+  for(let i=0;i<8;i++)drawCloudShape(c,i*W/6-30,H*.88+Math.sin(i*3+t)*18,W*.22,.42,"#a5a8ac");
+  if(scene>=1){
+    // foreground cloud drifts across view before owl emerges
+    const cloudX=scene===1?W*(.22+Math.min(1,(t-4)/3)*.48):W*.92;
+    drawCloudShape(c,cloudX,H*.42,W*.48,.82,"#e5e4df");drawCloudShape(c,cloudX-30,H*.44,W*.42,.65,"#f3f0e8");
+    if(t>5.5){const p=Math.min(1,(t-5.5)/3.4);const ox=scene===1?W*(1.15-p*.78):W*(.38+Math.min(1,(t-9)/4)*.45);const oy=scene===1?H*(.25+p*.20):H*(.54+Math.sin(t*2)*.02);const size=Math.min(W,H)*(.00032+(scene===2?Math.min(1,(t-9)/3)*.00044:0));
+      drawOwl(c,ox,oy,size,Math.sin(t*12)*.65,true);
+      if(scene===2){const swoop=Math.max(0,Math.min(1,(t-9)/4));c.globalAlpha=swoop*.18;c.strokeStyle="#fff";c.lineWidth=3;c.beginPath();c.moveTo(ox-45,oy-30);c.quadraticCurveTo(ox-100,oy-80,ox-170,oy-55);c.stroke();c.globalAlpha=1;}
+    }
+  }
+  const vign=c.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.85);vign.addColorStop(0,"transparent");vign.addColorStop(1,"rgba(16,24,39,.35)");c.fillStyle=vign;c.fillRect(0,0,W,H);
+}
+function drawHouseShot(c,W,H,t,scene){
+  // front of cottage / door close-up
+  const zoom=scene===3?1+Math.max(0,Math.min(1,(t-15)/2.4))*.72:scene===4?1.72:1;
+  c.save();c.translate(W/2,H/2);c.scale(zoom,zoom);c.translate(-W/2,-H/2);
+  const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#596f89");sky.addColorStop(.6,"#b4b4ae");sky.addColorStop(1,"#ddd0b9");c.fillStyle=sky;c.fillRect(0,0,W,H);
+  for(let i=0;i<5;i++)drawCloudShape(c,i*W/4+Math.sin(t+i)*25,H*.16+(i%2)*28,W*.23,.3,"#cbd0d3");
+  // grass ground
+  c.fillStyle="#415b3c";c.fillRect(0,H*.78,W,H*.22);
+  // house body front, timber walls
+  const hw=W*.52,hh=H*.54,hx=(W-hw)/2,hy=H*.27;
+  c.fillStyle="#322b2a";c.beginPath();c.moveTo(hx-20,hy+H*.11);c.lineTo(W/2,hy-H*.18);c.lineTo(hx+hw+20,hy+H*.11);c.lineTo(hx+hw+20,hy+hh);c.lineTo(hx-20,hy+hh);c.closePath();c.fill();
+  c.fillStyle="#b9a184";c.fillRect(hx,hy+H*.09,hw,hh-H*.09);
+  // roof
+  c.fillStyle="#3c3335";c.beginPath();c.moveTo(hx-34,hy+H*.12);c.lineTo(W/2,hy-H*.2);c.lineTo(hx+hw+34,hy+H*.12);c.lineTo(hx+hw+15,hy+H*.18);c.lineTo(W/2,hy-H*.12);c.lineTo(hx-15,hy+H*.18);c.closePath();c.fill();
+  // roof tiles
+  c.strokeStyle="#6e5550";c.lineWidth=2;for(let i=0;i<8;i++){let yy=hy-H*.13+i*H*.035;c.beginPath();c.moveTo(W/2-(i+1)*W*.035,yy);c.lineTo(W/2+(i+1)*W*.035,yy);c.stroke();}
+  // windows
+  for(const wx of [hx+hw*.18,hx+hw*.73]){c.fillStyle="#4b3024";c.fillRect(wx,hy+H*.22,hw*.14,H*.17);c.fillStyle="#8cb6cf";c.fillRect(wx+4,hy+H*.22+4,hw*.14-8,H*.17-8);c.strokeStyle="#e1d2b4";c.lineWidth=4;c.beginPath();c.moveTo(wx+hw*.07,hy+H*.22);c.lineTo(wx+hw*.07,hy+H*.39);c.moveTo(wx,hy+H*.305);c.lineTo(wx+hw*.14,hy+H*.305);c.stroke();}
+  // front door and porch
+  const dw=hw*.18,dh=H*.31,dx=W/2-dw/2,dy=hy+hh-dh;
+  c.fillStyle="#3a261c";c.fillRect(dx-8,dy-8,dw+16,dh+8);c.fillStyle="#69442b";c.fillRect(dx,dy,dw,dh);
+  c.fillStyle="#825737";for(let i=1;i<4;i++){c.fillRect(dx+3,dy+i*dh/4,dw-6,2);}c.fillStyle="#d6b65c";c.beginPath();c.arc(dx+dw*.82,dy+dh*.52,4,0,7);c.fill();
+  // mailbox beside door
+  const mx=dx+dw+W*.025,my=dy+dh*.45,mw=hw*.11,mh=H*.065;
+  c.fillStyle="#343a40";c.fillRect(mx,my,mw,mh);c.fillStyle="#71818a";c.fillRect(mx+2,my+2,mw-4,mh-4);c.fillStyle="#ad1f29";c.fillRect(mx+mw*.25,my+mh*.2,mw*.5,mh*.2);c.fillStyle="#222";c.fillRect(mx+mw*.35,my+mh*.65,mw*.3,2);
+  // porch steps
+  c.fillStyle="#706151";c.fillRect(dx-18,dy+dh,dw+36,12);c.fillStyle="#96836c";c.fillRect(dx-26,dy+dh+12,dw+52,10);
+  // owl/courier stages
+  if(scene===3){
+    const p=Math.max(0,Math.min(1,(t-13)/4));const ox=W*.78-p*W*.30,oy=H*.30+p*H*.36;
+    if(t<17.3)drawOwl(c,ox,oy,Math.min(W,H)*.00052,Math.sin(t*13)*.75,true);
+    // letter separates from owl and flies toward mailbox; camera zooms into mailbox
+    const fly=Math.max(0,Math.min(1,(t-16.7)/1.3));
+    if(fly>0){const lx=ox+(mx-ox)*fly,ly=oy+(my-lySafe(oy,my))*fly;drawEnvelope(c,lx,ly,Math.max(.6,1-fly*.25));}
+    if(t>17.8){const q=Math.min(1,(t-17.8)/.8);c.save();c.translate(mx+mw/2,my+mh/2);c.scale(1+q*2.2,1+q*2.2);drawEnvelope(c,0,0,1);c.restore();}
+    if(t>18.8){c.fillStyle=`rgba(0,0,0,${Math.min(.55,(t-18.8)*.45)})`;c.fillRect(0,0,W,H);}
+  }else if(scene===4){drawOwl(c,W*.69,H*.22,Math.min(W,H)*.00056,Math.sin(t*10)*.12,false);}
+  c.restore();
+}
+function lySafe(a,b){return b-a;}
+function drawEnvelope(c,x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.rotate(-.1);c.fillStyle="#f3e2ae";c.fillRect(-12,-8,24,16);c.strokeStyle="#b59a62";c.lineWidth=1;c.strokeRect(-12,-8,24,16);c.fillStyle="#d2b77a";c.beginPath();c.moveTo(-12,-8);c.lineTo(0,1);c.lineTo(12,-8);c.closePath();c.fill();c.fillStyle="#9d2029";c.beginPath();c.arc(0,4,3.2,0,7);c.fill();c.restore();}
 function drawPlayer(q,now){
   const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
   const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
