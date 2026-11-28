@@ -216,7 +216,7 @@ function drawDoors(dt){
 
 // ================= PERSONAGENS =================
 const MODE=new URLSearchParams(location.search).get("mode")==="coop"?"coop":"solo";
-const CHARS={misael:"Misael",tiago:"Tiago",isaque:"Isaque",gilian:"Gilian",pedro:"Pedro",miguel:"Miguel",amigo:"Amigo"};
+const CHARS={misael:"Misael",tiago:"Tiago",isaque:"Isaque",gilian:"Gilian",pedro:"Pedro",miguel:"Miguel",amigo:"Max"};
 const sheets={};
 for(const k of Object.keys(CHARS)){const i=new Image();i.src="assets/sprites/"+k+".png";sheets[k]=i;}
 const ROW={down:0,left:1,right:2,up:3};
