@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Casa do Misael - teste top-down</title>
+<title>Casa do Misael</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#05060c;font-family:Georgia,serif;color:#fff}
@@ -15,6 +15,21 @@ body.touch #joy{display:block}
 #rotate .ph{font-size:70px;animation:giro 2s ease-in-out infinite}
 @keyframes giro{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 body.touch.portrait #rotate{display:flex}
+#lobby{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 20%,#1c2038,#07080f 75%);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;overflow:auto}
+#lobby.on{display:flex}
+#lobby h2{color:#ffe08a;font-size:clamp(20px,5vw,28px);text-shadow:0 0 12px rgba(255,200,80,.5)}
+#lobby p{opacity:.8;font-size:14px;max-width:420px}
+.gbtn{padding:13px 26px;font:inherit;font-size:18px;border:2px solid #ffe08a;border-radius:10px;background:linear-gradient(#5a1519,#2c080a);color:#ffe9a8;cursor:pointer;min-width:230px}
+.gbtn:active{transform:scale(.97)}
+.gbtn.alt{background:rgba(20,22,40,.85);border-color:#b8862b}
+#codeIn{font:inherit;font-size:30px;letter-spacing:8px;text-align:center;text-transform:uppercase;width:210px;padding:8px;border-radius:10px;border:2px solid #b8862b;background:#0d0f1c;color:#ffe08a;touch-action:auto;user-select:text}
+#lmsg{min-height:20px;color:#ff9d9d;font-size:14px}
+#chars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(94%,420px)}
+.card{border:2px solid #b8862b;border-radius:10px;background:rgba(20,22,40,.85);padding:6px 4px;cursor:pointer;color:#ffe9a8;font-size:15px}
+.card canvas{position:static;width:72px;height:72px;display:block;margin:0 auto;image-rendering:pixelated}
+.card.sel{background:#b8862b;color:#10101a}
+.card.off{opacity:.3;pointer-events:none}
+#hud{position:fixed;top:8px;left:10px;font-size:14px;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.4);border:1px solid #fff4;border-radius:8px;padding:5px 10px;display:none}
 #room{position:fixed;top:10px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000;letter-spacing:1px}
 #back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
 </style>
@@ -22,7 +37,15 @@ body.touch.portrait #rotate{display:flex}
 <body>
 <canvas id="c"></canvas>
 <div id="room"></div>
+<div id="hud"></div>
 <a id="back" href="index.html#menu">⟵ Menu</a>
+<div id="lobby">
+  <h2 id="lt">CO-OP</h2>
+  <p id="lp"></p>
+  <div id="lbody"></div>
+  <div id="lmsg"></div>
+  <a href="index.html#menu" style="color:#ffe08a;font-size:14px;text-decoration:underline">⟵ Voltar ao menu</a>
+</div>
 <div id="rotate"><div class="ph">📱</div><div>Gire o celular na horizontal<br>para jogar</div></div>
 <div id="joy"><div id="knob"></div></div>
 <script>
@@ -122,19 +145,28 @@ furn.forEach(drawItem);
 m.fillStyle="#7a2e2e";m.fillRect(21*T,31*T,3*T,T);
 for(const [x,y] of [[1,6],[1,20],[1,34],[36,8],[36,16],[28,36],[14,38],[6,40]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
 
-// ================= PERSONAGEM =================
-const sheet=new Image();sheet.src="assets/sprites/misael_trouxa.png";
+// ================= PERSONAGENS =================
+const MODE=new URLSearchParams(location.search).get("mode")==="coop"?"coop":"solo";
+const CHARS={misael:"Misael",tiago:"Tiago",isaque:"Isaque",gilian:"Gilian",pedro:"Pedro",miguel:"Miguel"};
+const sheets={};
+for(const k of Object.keys(CHARS)){const i=new Image();i.src="assets/sprites/"+k+".png";sheets[k]=i;}
 const ROW={down:0,left:1,right:2,up:3};
-const P={x:8*T,y:29*T,dir:"down",moving:false,t:0};
-const SPEED=60, HW=0.28*T; // meia largura do "pé"
+const SPAWNS=[[8,29],[10,29],[6,29],[9,27],[7,27],[10,31]];
+const players={};          // id -> jogador
+let myId="me",net=null;    // net: {role,peer,conns,conn,code}
+function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,char,x:sp[0]*T,y:sp[1]*T,tx:sp[0]*T,ty:sp[1]*T,dir:"down",moving:false,t:0};}
+const SPEED=60, HW=0.28*T;
 const keys={up:false,down:false,left:false,right:false};
-function blocked(px,py){ // caixa dos pés
+function blocked(px,py){
   for(const [dx,dy] of [[-HW,-5],[HW,-5],[-HW,0],[HW,0]]){
     const cx=Math.floor((px+dx)/T),cy=Math.floor((py+dy)/T);
     if(cx<0||cy<0||cx>=N||cy>=N||solid[cy][cx])return true;}
   return false;
 }
+let started=false;
 function update(dt){
+  if(!started)return;
+  const P=players[myId];if(!P)return;
   let vx=(keys.right?1:0)-(keys.left?1:0)+joy.x,vy=(keys.down?1:0)-(keys.up?1:0)+joy.y;
   const mag=Math.min(1,Math.hypot(vx,vy));
   P.moving=mag>0.05;
@@ -145,28 +177,163 @@ function update(dt){
     if(!blocked(P.x,P.y+vy))P.y+=vy;
     P.t+=dt*8;
   }else P.t=0;
+  // jogadores remotos: suaviza até a posição recebida
+  for(const id in players){if(id===myId)continue;const q=players[id];
+    const k=Math.min(1,dt*12);q.x+=(q.tx-q.x)*k;q.y+=(q.ty-q.y)*k;if(q.moving)q.t+=dt*8;else q.t=0;}
 }
-function roomName(){const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
+function roomName(){const P=players[myId];const cx=P.x/T,cy=P.y/T;for(const[a,b,c,d,n] of ROOMS)if(cx>=a&&cx<=c+1&&cy>=b&&cy<=d+1)return n;
   return(cx>3&&cx<33&&cy>3&&cy<33)?"Corredor":"Quintal";}
 const roomEl=document.getElementById("room");
-function draw(){
+function drawPlayer(q,now){
+  const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
+  const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
+  let bob=0;
+  if(!q.moving&&q.char==="gilian")bob=-Math.abs(Math.sin(now/1000*11))*1.8; // Gilian parado rindo (pulinhos)
+  ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(q.x,q.y,6,2.5,0,0,7);ctx.fill();
+  ctx.drawImage(img,frame*64,ROW[q.dir]*64,64,64,q.x-SH/2,q.y-SH+1+bob,SH,SH);
+  if(MODE==="coop"){ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.8)";
+    ctx.strokeText(CHARS[q.char],q.x,q.y-SH-1);ctx.fillStyle=q.id===myId?"#ffe08a":"#fff";ctx.fillText(CHARS[q.char],q.x,q.y-SH-1);}
+}
+function draw(now){
   cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="#05060c";ctx.fillRect(0,0,cv.width,cv.height);
+  const P=players[myId];if(!started||!P)return;
   const z=ZOOM*Math.max(1,Math.min(cv.width,cv.height)/420);
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
-  if(sheet.complete&&sheet.naturalWidth){
-    const frame=P.moving?[1,0,2,0][Math.floor(P.t)%4]:0, SH=26, SW=SH;
-    ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();ctx.ellipse(P.x,P.y,6,2.5,0,0,7);ctx.fill();
-    ctx.drawImage(sheet,frame*64,ROW[P.dir]*64,64,64,P.x-SW/2*1.0-0,P.y-SH+1,SH,SH);
-  }
+  Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
   ctx.restore();
   roomEl.textContent=roomName();
 }
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop);}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw(now);requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
+
+// ================= CO-OP (WebRTC via PeerJS: celular e PC se conectam por código) =================
+const ICE={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"},
+  {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+  {urls:"turn:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}]};
+const lobby=document.getElementById("lobby"),lbody=document.getElementById("lbody"),lmsg=document.getElementById("lmsg"),lp=document.getElementById("lp"),hud=document.getElementById("hud");
+let takenList=[];
+function msg(t){lmsg.textContent=t||"";}
+function btn(txt,fn,alt){const b=document.createElement("button");b.className="gbtn"+(alt?" alt":"");b.textContent=txt;b.onclick=fn;return b;}
+function stepMenu(){
+  msg("");lp.textContent="Jogue junto com seus amigos, no celular ou no PC. Um cria a sala e passa o código para os outros.";
+  lbody.innerHTML="";lbody.style.cssText="display:flex;flex-direction:column;gap:12px;align-items:center";
+  lbody.append(btn("Criar sala",()=>stepPick("host")),btn("Entrar em uma sala",stepJoin,true));
+}
+function stepJoin(){
+  msg("");lp.textContent="Digite o código de 4 letras que seu amigo recebeu.";
+  lbody.innerHTML="";lbody.style.cssText="display:flex;flex-direction:column;gap:12px;align-items:center";
+  const inp=document.createElement("input");inp.id="codeIn";inp.maxLength=4;inp.placeholder="ABCD";inp.autocomplete="off";
+  const go=btn("Conectar",()=>connectJoin(inp.value.trim().toUpperCase()));
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")go.click();});
+  lbody.append(inp,go,btn("Voltar",stepMenu,true));
+}
+function stepPick(role){
+  msg("");lp.textContent=role==="host"?"Escolha seu personagem para criar a sala:":"Escolha seu personagem:";
+  lbody.innerHTML="";lbody.style.cssText="display:flex;flex-direction:column;gap:12px;align-items:center";
+  const grid=document.createElement("div");grid.id="chars";let chosen=null;
+  const confirm=btn(role==="host"?"Criar sala":"Entrar",()=>{if(!chosen)return msg("Escolha um personagem.");role==="host"?hostRoom(chosen):joinSend(chosen);});
+  for(const k of Object.keys(CHARS)){
+    const d=document.createElement("div");d.className="card"+(takenList.includes(k)?" off":"");
+    const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");g.imageSmoothingEnabled=false;
+    const draw1=()=>g.drawImage(sheets[k],0,0,64,64,0,0,64,64);
+    if(sheets[k].complete&&sheets[k].naturalWidth)draw1();else sheets[k].addEventListener("load",draw1);
+    d.append(c,document.createTextNode(CHARS[k]));
+    d.onclick=()=>{chosen=k;grid.querySelectorAll(".card").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");msg("");};
+    grid.append(d);
+  }
+  lbody.append(grid,confirm);
+}
+function randCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ";let r="";for(let i=0;i<4;i++)r+=A[Math.floor(Math.random()*A.length)];return r;}
+function slotOf(){return Object.keys(players).length;}
+function beginGame(){
+  lobby.classList.remove("on");started=true;
+  hud.style.display="block";updateHud();
+}
+function updateHud(){if(!net)return;hud.textContent="Sala: "+net.code+"  •  "+Object.keys(players).length+" jogador(es)";}
+
+// ---------- ANFITRIÃO ----------
+function hostRoom(char,tries=0){
+  msg("Criando sala...");
+  if(typeof Peer==="undefined")return msg("Não consegui carregar a conexão online. Verifique a internet e recarregue a página.");
+  const code=randCode();const peer=new Peer("hpcasa-"+code,{config:ICE});
+  net={role:"host",peer,conns:{},code};
+  peer.on("error",e=>{
+    if(e.type==="unavailable-id"&&tries<6){peer.destroy();return hostRoom(char,tries+1);}
+    if(!started)msg("Erro ao criar sala: "+e.type);
+  });
+  peer.on("open",()=>{
+    myId="host";players[myId]=newPlayer("host",char,0);
+    beginGame();
+    setInterval(()=>{ // envia o estado de todos
+      const snap=Object.values(players).map(q=>({id:q.id,char:q.char,x:+q.x.toFixed(1),y:+q.y.toFixed(1),dir:q.dir,m:q.moving}));
+      for(const id in net.conns){try{net.conns[id].send({t:"snap",p:snap});}catch(e){}}
+    },50);
+  });
+  peer.on("connection",c=>{
+    c.on("open",()=>c.send({t:"taken",list:Object.values(players).map(q=>q.char)}));
+    c.on("data",d=>{
+      if(d.t==="hello"){
+        if(Object.values(players).some(q=>q.char===d.char)||!CHARS[d.char]){c.send({t:"deny",list:Object.values(players).map(q=>q.char)});return;}
+        players[c.peer]=newPlayer(c.peer,d.char,slotOf());net.conns[c.peer]=c;c.send({t:"welcome"});updateHud();
+      }else if(d.t==="state"&&players[c.peer]){
+        const q=players[c.peer];q.tx=d.x;q.ty=d.y;q.dir=d.dir;q.moving=d.m;
+      }
+    });
+    const gone=()=>{delete players[c.peer];delete net.conns[c.peer];updateHud();};
+    c.on("close",gone);c.on("error",gone);
+  });
+}
+
+// ---------- CONVIDADO ----------
+function connectJoin(code){
+  if(code.length!==4)return msg("O código tem 4 letras.");
+  if(typeof Peer==="undefined")return msg("Não consegui carregar a conexão online. Verifique a internet e recarregue a página.");
+  msg("Conectando...");
+  const peer=new Peer(undefined,{config:ICE});net={role:"guest",peer,code,conn:null};
+  let done=false;
+  const fail=t=>{if(done)return;done=true;msg(t);try{peer.destroy();}catch(e){}};
+  const timer=setTimeout(()=>fail("Não consegui conectar. Confira o código, ou tente de novo (algumas redes de celular bloqueiam)."),15000);
+  peer.on("error",e=>{clearTimeout(timer);fail(e.type==="peer-unavailable"?"Sala não encontrada. Confira o código.":"Erro de conexão: "+e.type);});
+  peer.on("open",id=>{
+    myId=id;
+    const c=peer.connect("hpcasa-"+code,{reliable:true});net.conn=c;
+    c.on("data",d=>{
+      if(d.t==="taken"){clearTimeout(timer);done=true;takenList=d.list;stepPick("guest");}
+      else if(d.t==="deny"){takenList=d.list;msg("Esse personagem já foi escolhido. Escolha outro.");stepPick("guest");msg("Esse personagem já foi escolhido. Escolha outro.");}
+      else if(d.t==="welcome"){beginGame();startSending();}
+      else if(d.t==="snap")applySnap(d.p);
+    });
+    c.on("close",()=>{started=false;hud.style.display="none";lobby.classList.add("on");for(const k in players)delete players[k];stepMenu();msg("A sala foi fechada.");});
+  });
+}
+let pendingChar=null;
+function joinSend(char){pendingChar=char;net.conn.send({t:"hello",char});players[myId]=newPlayer(myId,char,0);}
+function applySnap(list){
+  const seen={};
+  for(const q of list){seen[q.id]=1;
+    if(q.id===myId){ if(!players[myId])players[myId]=newPlayer(myId,q.char,0); continue; }
+    let p=players[q.id];if(!p){p=players[q.id]=newPlayer(q.id,q.char,0);p.x=q.x;p.y=q.y;}
+    p.tx=q.x;p.ty=q.y;p.dir=q.dir;p.moving=q.m;p.char=q.char;}
+  for(const id in players){if(id!==myId&&!seen[id])delete players[id];}
+  updateHud();
+}
+function startSending(){
+  setInterval(()=>{const P=players[myId];if(P&&net&&net.conn&&net.conn.open)net.conn.send({t:"state",x:+P.x.toFixed(1),y:+P.y.toFixed(1),dir:P.dir,m:P.moving});},50);
+}
+
+// ---------- INÍCIO ----------
+if(MODE==="coop"){
+  lobby.classList.add("on");document.getElementById("lt").textContent="CO-OP";stepMenu();
+  const sc=document.createElement("script");sc.src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+  sc.onerror=()=>msg("Não consegui carregar a conexão online. Verifique a internet.");document.head.appendChild(sc);
+}else{
+  players.me=newPlayer("me","misael",0);started=true;
+}
 
 // ================= CONTROLES =================
 // Detecta o dispositivo: celular/tablet (toque) mostra o joystick;
@@ -188,6 +355,7 @@ document.addEventListener("pointerdown",()=>{
 // teclado
 const KM={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 addEventListener("keydown",e=>{
+  if(e.target&&e.target.tagName==="INPUT")return;
   if(!KM[e.key])return;
   if(inputMode!=="keyboard"){setMode("keyboard");joy.x=0;joy.y=0;knob.style.transform="";}
   keys[KM[e.key]]=true;e.preventDefault();
