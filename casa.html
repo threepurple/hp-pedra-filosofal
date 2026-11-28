@@ -327,7 +327,7 @@ function envelope(c,x,y,s,rot){c.save();c.translate(x,y);c.rotate(rot||0);c.scal
   c.fillStyle="#f3e2ae";c.fillRect(-28,-18,56,38);c.strokeStyle="#b59a62";c.lineWidth=1.5;c.strokeRect(-28,-18,56,38);
   c.fillStyle="#e4cd90";c.beginPath();c.moveTo(-28,-18);c.lineTo(0,5);c.lineTo(28,-18);c.closePath();c.fill();c.stroke();
   c.fillStyle="#8d1b24";c.beginPath();c.arc(0,4,6,0,7);c.fill();c.fillStyle="#b82b36";c.beginPath();c.arc(-1,3,3.5,0,7);c.fill();
-  c.fillStyle="#6b5122";c.font="bold 7px Georgia";c.textAlign="center";c.fillText("Sr. M. Zastrow Moura",0,15);c.restore();}
+  c.fillStyle="#6b5122";c.font="bold 5px Georgia";c.textAlign="center";c.fillText("Sr. M. Zastrow Moura",0,15);c.restore();}
 function wingShape(c,x,y,a,col){c.save();c.translate(x,y);c.rotate(-a);c.fillStyle=col;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-8,-38,-34,-34);c.quadraticCurveTo(-30,-18,-16,-6);c.quadraticCurveTo(-8,2,0,5);c.closePath();c.fill();
   c.strokeStyle="rgba(20,10,0,.35)";c.lineWidth=1.2;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-5-i*5,-5-i*5);c.lineTo(-14-i*4,-28+i*2);c.stroke();}c.restore();}
 function owlSide(c,x,y,s,flap,letter,rot,dir){
