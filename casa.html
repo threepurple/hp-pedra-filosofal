@@ -509,7 +509,7 @@ function drawCutscene(now){
     once("click",()=>setTimeout(clickSfx,600));
     closeShot(c,W,H,t,p);}
   else if(s===6){
-    c.save();const z=lerp(1.15,1.9,ease(p));const gx=W/2,gy=H*.28;c.translate(gx,gy);c.scale(z,z);c.translate(-gx,-gy+H*.08);
+    c.save();const z=lerp(1.0,1.55,ease(p));c.translate(W/2,H*.64);c.scale(z,z);c.translate(-W/2,-H*.1);
     const hg=houseFront(c,W,H,t);
     const land=ease(p/.35),ox=lerp(W*.95,W/2,land),oy=lerp(H*.02,hg.apexY-S*.045,land);
     const hootT=(p-.45)/.4,hoot=hootT>0&&hootT<1?Math.sin(hootT*Math.PI*2)*.12:0;
