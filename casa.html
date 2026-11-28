@@ -290,8 +290,7 @@ function drawDoors(dt){
     const L=d.o==="v"?(d.y1-d.y0+1)*T:(d.x1-d.x+1)*T;
     const cx=d.o==="v"?d.x*T+8:(d.x+d.x1+1)/2*T, cy=d.o==="v"?(d.y0+d.y1+1)/2*T:d.y*T+8;
     let near=false;
-    const front=d.o==="h"&&d.y===32;
-    if(!(front&&missionStage==="search"))for(const id in players){const q=players[id];if(Math.hypot(q.x-cx,q.y-cy)<L/2+22){near=true;break;}}
+    for(const id in players){const q=players[id];if(Math.hypot(q.x-cx,q.y-cy)<L/2+22){near=true;break;}}
     d.a+=((near?1:0)-d.a)*Math.min(1,dt*10);
     const ang=d.a*Math.PI/2;
     const hx=d.o==="v"?d.x*T+8:d.x*T, hy=d.o==="v"?d.y0*T:d.y*T+8;
