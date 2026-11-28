@@ -279,7 +279,7 @@ function hostRoom(char,tries=0){
     c.on("data",d=>{
       if(d.t==="hello"){
         if(Object.values(players).some(q=>q.char===d.char)||!CHARS[d.char]){c.send({t:"deny",list:Object.values(players).map(q=>q.char)});return;}
-        players[c.peer]=newPlayer(c.peer,d.char,slotOf());net.conns[c.peer]=c;c.send({t:"welcome"});updateHud();
+        const slot=slotOf();players[c.peer]=newPlayer(c.peer,d.char,slot);net.conns[c.peer]=c;c.send({t:"welcome",slot});updateHud();
       }else if(d.t==="state"&&players[c.peer]){
         const q=players[c.peer];q.tx=d.x;q.ty=d.y;q.dir=d.dir;q.moving=d.m;
       }
@@ -305,7 +305,7 @@ function connectJoin(code){
     c.on("data",d=>{
       if(d.t==="taken"){clearTimeout(timer);done=true;takenList=d.list;stepPick("guest");}
       else if(d.t==="deny"){takenList=d.list;msg("Esse personagem já foi escolhido. Escolha outro.");stepPick("guest");msg("Esse personagem já foi escolhido. Escolha outro.");}
-      else if(d.t==="welcome"){beginGame();startSending();}
+      else if(d.t==="welcome"){const q=players[myId];const sp=SPAWNS[(d.slot||0)%SPAWNS.length];q.x=q.tx=sp[0]*T;q.y=q.ty=sp[1]*T;beginGame();startSending();}
       else if(d.t==="snap")applySnap(d.p);
     });
     c.on("close",()=>{started=false;hud.style.display="none";lobby.classList.add("on");for(const k in players)delete players[k];stepMenu();msg("A sala foi fechada.");});
