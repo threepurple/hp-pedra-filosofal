@@ -95,7 +95,7 @@ function fit(c){c.width=innerWidth;c.height=innerHeight;}
 // =============== CARREGAMENTO ===============
 // Slides desenhados em canvas. Para usar imagens reais do filme, coloque arquivos em
 // assets/loading/ (1.jpg, 2.jpg...) e adicione os nomes em LOADING_IMAGES.
-const LOADING_IMAGES = [];
+const LOADING_IMAGES = ["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg"];
 const slide = document.getElementById("slide"); const sctx = slide.getContext("2d");
 const extraImgs = LOADING_IMAGES.map(src=>{const i=new Image();i.src="assets/loading/"+src;return i;});
 
@@ -132,16 +132,16 @@ const SLIDES=[
 let slideIdx=0;
 function drawSlide(){
   fit(slide);const w=slide.width,h=slide.height;
-  const ex=extraImgs[slideIdx-SLIDES.length];
-  if(slideIdx>=SLIDES.length && ex && ex.complete && ex.naturalWidth){
+  const ex=extraImgs[slideIdx];
+  if(ex && ex.complete && ex.naturalWidth){
     sctx.fillStyle="#000";sctx.fillRect(0,0,w,h);
     const r=Math.max(w/ex.naturalWidth,h/ex.naturalHeight);sctx.drawImage(ex,(w-ex.naturalWidth*r)/2,(h-ex.naturalHeight*r)/2,ex.naturalWidth*r,ex.naturalHeight*r);
-  } else SLIDES[slideIdx%SLIDES.length](sctx,w,h);
+  } else if(!extraImgs.length) SLIDES[slideIdx%SLIDES.length](sctx,w,h);
 }
 function runLoading(){
   const fill=document.getElementById("barFill"),pct=document.getElementById("pct"),txt=document.getElementById("loadText");
   let p=0,last=0;drawSlide();txt.textContent=LOAD_TEXT[0];
-  const total=SLIDES.length+extraImgs.length;
+  const total=extraImgs.length||SLIDES.length;
   const iv=setInterval(()=>{
     p+=1+Math.random()*3;if(p>100)p=100;
     fill.style.width=p+"%";pct.textContent=Math.floor(p)+"%";
