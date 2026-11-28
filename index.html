@@ -41,6 +41,7 @@ filter:drop-shadow(0 4px 8px rgba(0,0,0,.7))}
 #playBtn{padding:14px 56px;font:inherit;font-size:clamp(20px,5vw,28px);letter-spacing:3px;border:3px solid #ffe08a;border-radius:12px;
 background:linear-gradient(#5a1519,#2c080a);color:#ffe9a8;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 #playBtn:active{transform:scale(.96)}
+#muteBtn{position:absolute;top:12px;left:14px;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 10px;font:inherit;font-size:15px;cursor:pointer}
 #soon{position:absolute;bottom:7%;left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s}
 #changeLang{position:absolute;top:12px;right:14px;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 </style>
@@ -67,6 +68,7 @@ background:linear-gradient(#5a1519,#2c080a);color:#ffe9a8;cursor:pointer;box-sha
 <div id="menu" class="screen">
   <canvas class="bg" id="clouds"></canvas>
   <button id="changeLang">🌐</button>
+  <button id="muteBtn">🔊</button>
   <div id="menuContent">
     <img id="titleImg" src="assets/titulo.png" alt="Harry Potter e a Pedra Filosofal">
     <div id="titleText"></div>
@@ -156,22 +158,71 @@ function buildLang(){
   const grid=document.getElementById("langGrid");grid.innerHTML="";
   for(const [k,v] of Object.entries(LANGS)){
     const b=document.createElement("button");b.className="langBtn";b.innerHTML=v.name+(v.sub?`<small>${v.sub}</small>`:"");
-    b.onclick=()=>{currentLang=k;localStorage.setItem("hpLang",k);openMenu();};grid.appendChild(b);
+    b.onclick=()=>{playMusic();currentLang=k;localStorage.setItem("hpLang",k);openMenu();};grid.appendChild(b);
   }
   const st=document.getElementById("stars");fit(st);const c=st.getContext("2d");
   for(let i=0;i<120;i++){c.fillStyle=`rgba(255,240,200,${Math.random()*.7})`;c.fillRect(Math.random()*st.width,Math.random()*st.height,2,2);}
 }
 
+
+// =============== MÚSICA (Tema de Edwiges, sintetizada) ===============
+// Melodia tocada com Web Audio: sem arquivo de áudio. Começa no 1º toque (regra do navegador).
+const NOTE={B4:493.88,"A#4":466.16,C5:523.25,"D#5":622.25,E5:659.25,F5:698.46,"F#5":739.99,G5:783.99,"G#5":830.61,"A#5":932.33,A5:880,B5:987.77,C6:1046.5,"C#6":1108.73,D6:1174.66};
+const MEL=[["B4",1],["E5",1.5],["G5",.5],["F#5",1],["E5",2],["B5",1],["A5",3],["F#5",3],
+ ["E5",1.5],["G5",.5],["F#5",1],["D#5",2],["F5",1],["B4",3],
+ ["B4",1],["E5",1.5],["G5",.5],["F#5",1],["E5",2],["B5",1],["D6",2],["C#6",1],["C6",2],["G#5",1],
+ ["C6",1.5],["B5",.5],["A#5",1],["A#4",2],["G5",1],["E5",3]];
+NOTE["A#4"]=466.16;
+let actx=null,master=null,musicOn=true,musicStarted=false,loopTimer=0;
+function playMusic(){
+  if(musicStarted)return;musicStarted=true;
+  actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=musicOn?.5:0;master.connect(actx.destination);
+  // eco leve
+  const dl=actx.createDelay(1);dl.delayTime.value=.32;const fb=actx.createGain();fb.gain.value=.3;dl.connect(fb);fb.connect(dl);master.connect(dl);dl.connect(actx.destination);
+  const BEAT=.52;
+  function note(f,t,d,vol,type){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.03);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05);}
+  function loop(){
+    let t=actx.currentTime+.1;const start=t;
+    for(const [n,b] of MEL){const f=NOTE[n],d=b*BEAT;
+      note(f,t,d*1.6,.22,"triangle");note(f*2,t,d*.9,.06,"sine");t+=d;}
+    // baixo suave em Em / B
+    const total=t-start;for(let x=0;x<total;x+=BEAT*3){note(x%(BEAT*12)<BEAT*6?164.81:123.47,start+x,BEAT*3,.10,"sine");}
+    loopTimer=setTimeout(loop,(total+1.5)*1000);
+  }
+  loop();
+}
+function toggleMute(){musicOn=!musicOn;if(master)master.gain.value=musicOn?.5:0;document.getElementById("muteBtn").textContent=musicOn?"🔊":"🔇";}
+document.getElementById("muteBtn").onclick=toggleMute;
+
 // =============== MENU ===============
-const cv=document.getElementById("clouds"),cc=cv.getContext("2d");let clouds=[],raf=0;
-function initClouds(){fit(cv);clouds=[];for(let i=0;i<22;i++)clouds.push({x:Math.random()*cv.width,y:Math.random()*cv.height,r:60+Math.random()*120,v:.15+Math.random()*.5,a:.18+Math.random()*.25,t:Math.random()>.5?200:120});}
-function drawClouds(){
-  const g=cc.createLinearGradient(0,0,0,cv.height);g.addColorStop(0,"#4d515b");g.addColorStop(1,"#8b8f98");cc.fillStyle=g;cc.fillRect(0,0,cv.width,cv.height);
+const cv=document.getElementById("clouds"),cc=cv.getContext("2d");let clouds=[],raf=0,flash=0,nextFlash=0;
+function initClouds(){fit(cv);clouds=[];
+  // 3 camadas: fundo (lenta, escura), meio e frente (rápida, clara)
+  const layers=[{n:10,r:[110,200],v:[.08,.18],a:[.20,.32],t:105},{n:12,r:[80,160],v:[.2,.4],a:[.2,.32],t:150},{n:9,r:[60,130],v:[.45,.8],a:[.16,.28],t:205}];
+  layers.forEach((L,li)=>{for(let i=0;i<L.n;i++)clouds.push({x:Math.random()*cv.width,y:Math.random()*cv.height,r:L.r[0]+Math.random()*(L.r[1]-L.r[0]),v:L.v[0]+Math.random()*(L.v[1]-L.v[0]),a:L.a[0]+Math.random()*(L.a[1]-L.a[0]),t:L.t,ph:Math.random()*6.28,li});});
+  nextFlash=performance.now()+4000+Math.random()*5000;
+}
+function drawClouds(now){
+  const t=(now||0)/1000;
+  const g=cc.createLinearGradient(0,0,0,cv.height);g.addColorStop(0,"#43474f");g.addColorStop(1,"#868a93");cc.fillStyle=g;cc.fillRect(0,0,cv.width,cv.height);
   for(const c of clouds){
     c.x+=c.v;if(c.x-c.r*2>cv.width)c.x=-c.r*2;
-    for(let k=0;k<5;k++){const gx=c.x+(k-2)*c.r*.55,gy=c.y+Math.sin(k*1.7)*c.r*.15;
-      const rg=cc.createRadialGradient(gx,gy,0,gx,gy,c.r);rg.addColorStop(0,`rgba(${c.t},${c.t},${c.t+6},${c.a})`);rg.addColorStop(1,"rgba(150,150,160,0)");cc.fillStyle=rg;cc.beginPath();cc.arc(gx,gy,c.r,0,7);cc.fill();}
+    const breathe=1+Math.sin(t*.6+c.ph)*.07;           // a nuvem "respira"
+    const yy=c.y+Math.sin(t*.35+c.ph)*12;               // sobe e desce de leve
+    for(let k=0;k<5;k++){
+      const gx=c.x+(k-2)*c.r*.55*breathe,gy=yy+Math.sin(k*1.7+t*.5+c.ph)*c.r*.18,rad=c.r*(1+Math.sin(t*.4+k+c.ph)*.06);
+      const col=Math.min(255,c.t+flash*70);
+      const rg=cc.createRadialGradient(gx,gy,0,gx,gy,rad);rg.addColorStop(0,`rgba(${col},${col},${col+6},${c.a})`);rg.addColorStop(1,"rgba(150,150,160,0)");
+      cc.fillStyle=rg;cc.beginPath();cc.arc(gx,gy,rad,0,7);cc.fill();
+    }
   }
+  // relâmpago suave escondido nas nuvens
+  if(now>nextFlash){flash=1;nextFlash=now+5000+Math.random()*7000;}
+  if(flash>0){cc.fillStyle=`rgba(255,250,225,${flash*.18})`;cc.fillRect(0,0,cv.width,cv.height);flash=Math.max(0,flash-.035);}
+  // vinheta escura nas bordas
+  const vg=cc.createRadialGradient(cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*.3,cv.width/2,cv.height/2,Math.max(cv.width,cv.height)*.75);
+  vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.45)");cc.fillStyle=vg;cc.fillRect(0,0,cv.width,cv.height);
   raf=requestAnimationFrame(drawClouds);
 }
 function openMenu(){
