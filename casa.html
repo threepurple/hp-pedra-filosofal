@@ -318,7 +318,8 @@ function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,c
 const SPEED=60, HW=0.28*T;
 const keys={up:false,down:false,left:false,right:false};
 const hagrid={x:0,y:0,active:false,t:0};let hagridFollow=false,spellAttemptAt=0,questSpeechTimer=0,magicComplete=false;
-const trunkX=9*T,trunkY=29*T,trunkBtn=document.getElementById("trunkBtn"),spellPanel=document.getElementById("spellPanel"),spellStatus=document.getElementById("spellStatus"),questSpeech=document.getElementById("questSpeech");
+const trunkX=9*T,trunkY=29*T;let trunkAt={x:trunkX,y:trunkY},trunkLoaded=false;const bikeX=25*T,bikeY=37*T;
+const trunkBtn=document.getElementById("trunkBtn"),spellPanel=document.getElementById("spellPanel"),spellStatus=document.getElementById("spellStatus"),questSpeech=document.getElementById("questSpeech");
 function setQuestSpeech(text,ms=4300){questSpeech.textContent=text;questSpeech.classList.add("on");clearTimeout(questSpeechTimer);questSpeechTimer=setTimeout(()=>questSpeech.classList.remove("on"),ms);}
 function blocked(px,py){
   // Porta da frente trancada durante a busca pelos pais.
@@ -342,7 +343,11 @@ function update(dt){
     if(!blocked(P.x,P.y+vy))P.y+=vy;
     P.t+=dt*8;
   }else P.t=0;
-  if(hagrid.active&&hagridFollow&&missionStage!=="spell"){
+  if(missionStage==="carry-to-bike"){
+    const off=P.dir==="left"?1:-1,tx=P.x+off*24,ty=P.y-13,k=Math.min(1,dt*6);
+    trunkAt.x+=(tx-trunkAt.x)*k;trunkAt.y+=(ty-trunkAt.y)*k;
+  }
+  if(hagrid.active&&hagridFollow&&missionStage!=="spell"&&missionStage!=="wingardium"){
     const dx=P.x-hagrid.x,dy=P.y-hagrid.y,dist=Math.hypot(dx,dy),want=39;
     if(dist>want){const step=Math.min(dist-want,30*dt),mx=dx/dist*step,my=dy/dist*step;
       if(!blocked(hagrid.x+mx,hagrid.y))hagrid.x+=mx;
@@ -362,6 +367,7 @@ const roomEl=document.getElementById("room");
 const MISSAO=[["Quarto da mãe e do pai","Quarto da mãe e do pai"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina"]];
 const visited=new Set();const missionEl=document.getElementById("mission");let missionStage="search"; // search -> letter -> done
 let cutActive=false,cutStarted=0,cutCtx=null,cutCanvas=document.getElementById("cutCanvas"),cutCaption=document.getElementById("cutCaption");
+let cutsceneLetterCount=1,cutsceneLetterGroups=[1];
 let arrivalActive=false,arrivalStarted=0;
 let cutRAF=0,windCtx=null,windGain=null,windSource=null,windFilter=null;
 const letterBtn=document.getElementById("letterBtn");
@@ -379,8 +385,15 @@ function playWind(){
 }
 function stopWind(){try{if(windGain)windGain.gain.setTargetAtTime(.0001,windCtx.currentTime,.25);setTimeout(()=>{try{windSource.stop();windCtx.close();}catch(e){}},900);}catch(e){}}
 function owlCall(){try{if(!windCtx)return;const now=windCtx.currentTime;[0,.28,.68].forEach((dt,i)=>{const o=windCtx.createOscillator(),g=windCtx.createGain();o.type="sine";o.frequency.setValueAtTime(720-i*60,now+dt);o.frequency.exponentialRampToValueAtTime(390-i*25,now+dt+.32);g.gain.setValueAtTime(.0001,now+dt);g.gain.linearRampToValueAtTime(.12,now+dt+.04);g.gain.exponentialRampToValueAtTime(.0001,now+dt+.34);o.connect(g);g.connect(windCtx.destination);o.start(now+dt);o.stop(now+dt+.36);});}catch(e){}}
+function cutsceneGroups(count){
+  count=Math.max(1,Math.min(7,count|0));let owls=count<=3?1:count<=5?2:3;
+  const base=Math.floor(count/owls),extra=count%owls;
+  return Array.from({length:owls},(_,i)=>base+(i>=owls-extra?1:0));
+}
 function startCutscene(){
   if(cutActive||missionStage!=="search")return;
+  cutsceneLetterCount=MODE==="coop"?Math.max(1,Math.min(7,Object.keys(players).length)):1;
+  cutsceneLetterGroups=cutsceneGroups(cutsceneLetterCount);
   sfxDone={};cutActive=true;cutStarted=performance.now()-(parseFloat(new URLSearchParams(location.search).get("t"))||0)*1000;document.getElementById("cutscene").classList.add("on");
   letterBtn.classList.remove("on");
   try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
@@ -410,9 +423,16 @@ function updateMission(){
     const nearTrunk=Math.hypot(P.x-trunkX,P.y-trunkY)<T*2.15;
     trunkBtn.classList.toggle("on",missionStage==="trunk"&&nearTrunk);
     missionEl.innerHTML="<b>📋 Missão</b>"+(missionStage==="trunk"?"Chegue perto da mala e tente levantá-la.":"Vá ao seu quarto pegar a mala. Hagrid está seguindo você.");
-  }else if(missionStage==="spell"||missionStage==="complete"){
+  }else if(missionStage==="spell"||missionStage==="wingardium"){
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
-    missionEl.innerHTML=missionStage==="complete"?"<b>📋 Missão</b><span class='ok'>✔ Levioso! A mala está flutuando.</span>":"<b>📋 Missão</b>Aperte o botão para conjurar Levioso.";
+    missionEl.innerHTML=missionStage==="spell"?"<b>📋 Missão</b>Aperte o botão para conjurar Levioso.":"<b>📋 Missão</b>Conjure Wingardium Leviosa para guiar a mala até a moto.";
+  }else if(missionStage==="carry-to-bike"){
+    letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
+    missionEl.innerHTML="<b>📋 Missão</b>Leve a mala flutuando até a moto de Hagrid.";
+    if(Math.hypot(trunkAt.x-bikeX,trunkAt.y-bikeY)<44){missionStage="loaded";trunkLoaded=true;hagridFollow=false;setQuestSpeech("Hagrid: Perfeito! A mala está na moto. Agora vamos para Hogwarts!",7000);}
+  }else if(missionStage==="loaded"){
+    letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
+    missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Mala colocada na moto de Hagrid!</span>";
   }else{
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
     missionEl.innerHTML=missionStage==="arrived"?"<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>":missionStage==="complete-old"?"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>":"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
@@ -439,12 +459,25 @@ trunkBtn.addEventListener("click",()=>{
     setQuestSpeech("Hagrid: Não consigo mover essa mala. Toma, use minha varinha!",5000);
   },1950);
 });
+const castSpellBtn=document.getElementById("castLevioso");
 function finishLevioso(){
-  if(magicComplete)return;
-  magicComplete=true;missionStage="complete";hagridFollow=false;spellPanel.classList.remove("on");
-  setQuestSpeech("Hagrid: Isso! A mala flutuou! Muito bem!",6500);
+  if(missionStage!=="spell")return;
+  magicComplete=true;missionStage="wingardium";hagridFollow=false;
+  document.getElementById("spellTitle").textContent="Agora, Wingardium Leviosa!";
+  document.getElementById("spellHagrid").textContent="Hagrid: Isso! A mala está flutuando. Para guiá-la até a moto, use Wingardium Leviosa!";
+  document.getElementById("spellQuote").textContent="“Wingardium Leviosa!”";
+  document.getElementById("spellCard").querySelector("p:not(#spellHagrid):not(#spellQuote)").textContent="Aperte o botão para lançar o segundo feitiço e conduzir a mala até a moto.";
+  castSpellBtn.textContent="🪄 Conjurar Wingardium Leviosa";
+  spellStatus.textContent="A mala flutua, esperando o próximo feitiço.";
+  setQuestSpeech("Hagrid: Isso! Agora, Wingardium Leviosa!",5200);
 }
-document.getElementById("castLevioso").addEventListener("click",finishLevioso);
+function finishWingardium(){
+  if(missionStage!=="wingardium")return;
+  spellPanel.classList.remove("on");missionStage="carry-to-bike";
+  trunkAt={x:trunkX,y:trunkY};trunkLoaded=false;hagridFollow=true;
+  setQuestSpeech("Hagrid: Muito bem! Agora conduza a mala até minha moto!",6000);
+}
+castSpellBtn.addEventListener("click",()=>missionStage==="spell"?finishLevioso():finishWingardium());
 
 addEventListener("keydown",e=>{if((e.key==="e"||e.key==="E"||e.key===" ")&&missionStage==="letter")takeLetter();});
 // ---------- CUTSCENE v2: planos com cortes, zoom e vista diagonal ----------
@@ -483,7 +516,8 @@ function owlSide(c,x,y,s,flap,letter,rot,dir){
   c.fillStyle="#e08a2a";c.beginPath();c.moveTo(34,-2);c.lineTo(43,1.5);c.lineTo(34,4);c.closePath();c.fill();
   c.fillStyle="#c26e18";c.beginPath();c.moveTo(34,1.5);c.lineTo(43,1.5);c.lineTo(34,4);c.fill();
   c.strokeStyle="#d9a24b";c.lineWidth=2;c.beginPath();c.moveTo(-3,17);c.lineTo(-3,24);c.moveTo(5,17);c.lineTo(5,24);c.stroke();
-  if(letter){c.save();c.translate(40,4);c.rotate(.5);c.fillStyle="#f3e2ae";c.fillRect(0,0,18,11);c.strokeStyle="#b59a62";c.strokeRect(0,0,18,11);c.fillStyle="#dcc487";c.beginPath();c.moveTo(0,0);c.lineTo(9,6.5);c.lineTo(18,0);c.fill();c.fillStyle="#9d2029";c.beginPath();c.arc(9,6.5,2.2,0,7);c.fill();c.restore();}
+  const bundle=typeof letter==="number"?letter:(letter?1:0);
+  for(let i=bundle-1;i>=0;i--){c.save();c.translate(35+i*8,4-(i%2)*4);c.rotate(.5-i*.04);c.fillStyle="#f3e2ae";c.fillRect(0,0,18,11);c.strokeStyle="#b59a62";c.strokeRect(0,0,18,11);c.fillStyle="#dcc487";c.beginPath();c.moveTo(0,0);c.lineTo(9,6.5);c.lineTo(18,0);c.fill();c.fillStyle="#9d2029";c.beginPath();c.arc(9,6.5,2.2,0,7);c.fill();c.restore();}
   wingShape(c,3,-3,flap,"#6a5039");
   c.restore();
 }
@@ -542,7 +576,8 @@ function drawOwlFront(c,x,y,s,wing,letter,hoot){
   c.fillStyle="#835f40";c.beginPath();c.arc(0,-8,12,0,7);c.fill();c.fillStyle="#6b4f36";c.beginPath();c.moveTo(-10,-14);c.lineTo(-12,-24);c.lineTo(-4,-17);c.fill();c.beginPath();c.moveTo(10,-14);c.lineTo(12,-24);c.lineTo(4,-17);c.fill();
   c.fillStyle="#e4d0a6";c.beginPath();c.arc(-5,-8,6.5,0,7);c.arc(5,-8,6.5,0,7);c.fill();c.fillStyle="#f6c93a";c.beginPath();c.arc(-5,-8,3,0,7);c.arc(5,-8,3,0,7);c.fill();c.fillStyle="#111";c.beginPath();c.arc(-5,-8,1.3,0,7);c.arc(5,-8,1.3,0,7);c.fill();
   c.fillStyle="#e08a2a";c.beginPath();c.moveTo(0,-5);c.lineTo(-2.5,0);c.lineTo(2.5,0);c.fill();c.restore();
-  if(letter){c.save();c.translate(0,2);c.rotate(.1);c.fillStyle="#f3e2ae";c.fillRect(-9,-1,18,11);c.strokeStyle="#b59a62";c.strokeRect(-9,-1,18,11);c.fillStyle="#9d2029";c.beginPath();c.arc(0,5,2,0,7);c.fill();c.restore();}
+  const bundle=typeof letter==="number"?letter:(letter?1:0);
+  for(let i=bundle-1;i>=0;i--){c.save();c.translate(-5+i*7,4-(i%2)*3);c.rotate(.1-i*.07);c.fillStyle="#f3e2ae";c.fillRect(-9,-1,18,11);c.strokeStyle="#b59a62";c.strokeRect(-9,-1,18,11);c.fillStyle="#9d2029";c.beginPath();c.arc(0,5,2,0,7);c.fill();c.restore();}
   c.restore();
 }
 // ---- vista diagonal do alpendre + caixa de correio ----
@@ -601,7 +636,7 @@ function closeShot(c,W,H,t,p){
   const g2=c.createLinearGradient(0,sly,0,sly+slh);g2.addColorStop(0,"#000");g2.addColorStop(1,"rgba(255,200,90,"+(p>.7?.55:0)+")");c.fillStyle=g2;c.fillRect(slx,sly,slw,slh);
   // carta desliza para dentro (recortada pela fenda)
   const ins=ease((p-.14)/.56);const k=(slw*.30)/56;const ly=lerp(sly-19*k-14,sly+19*k+slh*.5,ins),lx=W/2;
-  c.save();c.beginPath();c.rect(0,0,W,sly+slh*.55);c.clip();envelope(c,lx,ly,k,(1-ins)*-.06);c.restore();
+  c.save();c.beginPath();c.rect(0,0,W,sly+slh*.55);c.clip();for(let j=0;j<cutsceneLetterCount;j++)envelope(c,lx+(j-(cutsceneLetterCount-1)/2)*k*11,ly+Math.abs(j-(cutsceneLetterCount-1)/2)*k*3,k,(1-ins)*-.06+(j-(cutsceneLetterCount-1)/2)*.035);c.restore();
   // aba da fenda
   const lid=Math.sin(clamp01((p-.08)/.2)*Math.PI)*(p<.7?1:0);c.save();c.translate(slx-4,sly-6);c.rotate(-lid*.35);c.fillStyle="#c4d0d7";c.fillRect(0,-8,slw+8,10);c.fillStyle="#7e8e98";c.fillRect(0,0,slw+8,3);c.restore();
   c.fillStyle="#b8c5cc";c.fillRect(slx-6,sly+slh,slw+12,5);
@@ -611,8 +646,17 @@ function closeShot(c,W,H,t,p){
   c.fillStyle="#e9eef0";c.font=`bold ${Math.min(40,bw*.07)}px Georgia`;c.textAlign="center";c.fillText("CORREIO",W/2,by+bh*.86);
   c.restore();
 }
+function drawSideOwlFleet(c,baseX,baseY,s,flap,rot,dir,W){
+  const groups=cutsceneLetterGroups,spacing=Math.min(W*.18,150);
+  groups.forEach((bundle,i)=>owlSide(c,baseX+(i-(groups.length-1)/2)*spacing,baseY+Math.abs(i-(groups.length-1)/2)*10,s,flap,bundle,rot,dir));
+}
+function drawFrontOwlFleet(c,baseX,baseY,s,wing,hoot,W){
+  const groups=cutsceneLetterGroups,spacing=Math.min(W*.15,132);
+  groups.forEach((bundle,i)=>drawOwlFront(c,baseX+(i-(groups.length-1)/2)*spacing,baseY+Math.abs(i-(groups.length-1)/2)*5,s,wing,bundle,hoot));
+}
+
 const SHOT_T=[0,4,8.5,12.5,16.5,21,25,28.5,32];
-const CAPS=["","","Uma coruja corta o céu carregando uma carta...","","A carta cai, procurando a caixa de correio.","","A coruja pousa no telhado e pia.",""];
+const CAPS=["","","As corujas cortam o céu levando as cartas...","","As cartas caem, procurando a caixa de correio.","","As corujas pousam no telhado e piam.",""];
 function drawCutscene(now){
   if(!cutActive)return;
   const dpr=devicePixelRatio||1,W=innerWidth,H=innerHeight;cutCanvas.width=W*dpr;cutCanvas.height=H*dpr;
@@ -625,22 +669,26 @@ function drawCutscene(now){
     for(let i=0;i<3;i++){c.strokeStyle="rgba(255,255,255,.12)";c.lineWidth=2;c.beginPath();const y=H*(.3+i*.18),o=(t*160+i*200)%(W+300)-150;c.moveTo(o,y);c.quadraticCurveTo(o+60,y-10,o+130,y);c.stroke();}}
   else if(s===1){skyBG(c,W,H,t,t*30,0);
     const cx=lerp(W*1.5,-W*.5,p),cov=Math.sin(clamp01((p-.15)/.6)*Math.PI);
-    if(p>.5){const q=ease((p-.5)/.5);owlSide(c,lerp(W*.78,W*.62,q),H*.46+Math.sin(t*2)*6,S*.0042+q*S*.0006,1.1+Math.sin(t*10)*.95,true,0,-1);}
+    if(p>.5){const q=ease((p-.5)/.5);drawSideOwlFleet(c,lerp(W*.78,W*.62,q),H*.46+Math.sin(t*2)*6,S*.0042+q*S*.0006,1.1+Math.sin(t*10)*.95,0,-1,W);}
     c.fillStyle=`rgba(236,238,236,${cov*.96})`;c.fillRect(0,0,W,H);
     for(let i=0;i<7;i++)cloud(c,cx+i*W*.2-W*.3,H*(.3+(i%3)*.2),W*.7,Math.min(1,cov*1.2),i%2?"#f3f2ee":"#e3e5e4");}
   else if(s===2){
     once("whoosh",()=>noiseBurst(1.2,300,2200,.35));
     skyBG(c,W,H,t,p*W*.4,p*H*1.6);
     for(let i=0;i<14;i++){c.strokeStyle=`rgba(255,255,255,${.12+(i%3)*.06})`;c.lineWidth=2;const x=((i*97+t*60)%W),y=((i*53+p*H*3)%H);c.beginPath();c.moveTo(x,y);c.lineTo(x+S*.04,y-S*.12);c.stroke();}
-    const e=ease(p);owlSide(c,lerp(W*.9,W*.34,e),lerp(H*.12,H*.62,e),S*(.0045+e*.0028),.8+Math.sin(t*14)*1.05,true,lerp(-.15,.5,e),-1);
+    const e=ease(p);drawSideOwlFleet(c,lerp(W*.9,W*.34,e),lerp(H*.12,H*.62,e),S*(.0045+e*.0028),.8+Math.sin(t*14)*1.05,lerp(-.15,.5,e),-1,W);
     if(p<.18){c.fillStyle=`rgba(255,255,255,${(.18-p)*3})`;c.fillRect(0,0,W,H);}}
   else if(s===3){
     const e=ease(p);c.save();c.translate(W/2,H*.55);c.scale(lerp(1,1.12,e),lerp(1,1.12,e));c.translate(-W/2,-H*.55);
     const hg=houseFront(c,W,H,t);
     const ox=lerp(W*.98,hg.mx+hg.mw*.5,e*.95),oy=lerp(H*.04,hg.my-H*.13,e);
     const letterOut=p>.62;
-    drawOwlFront(c,ox,oy-(letterOut?Math.sin((p-.62)*10)*5:0),S*(.0036+e*.0034),Math.sin(t*12)*.85,!letterOut,0);
-    if(letterOut){const q=ease((p-.62)/.38);const lx=lerp(ox,hg.mx+hg.mw*.5,q)+Math.sin(q*8)*18*(1-q);const ly=lerp(oy,hg.my-6,q*q*.5+q*.5);envelope(c,lx,ly,.55*(S/700)+.25,Math.sin(q*8)*.5);}
+    if(!letterOut)drawFrontOwlFleet(c,ox,oy,S*(.0036+e*.0034),Math.sin(t*12)*.85,0,W);
+    else {
+      const q=ease((p-.62)/.38),fleet=cutsceneLetterGroups,spacing=Math.min(W*.15,132);
+      fleet.forEach((bundle,i)=>drawOwlFront(c,ox+(i-(fleet.length-1)/2)*spacing,oy,S*(.0036+e*.0034),Math.sin(t*12)*.85,false,0));
+      fleet.forEach((bundle,i)=>{const bx=ox+(i-(fleet.length-1)/2)*spacing;const lx=lerp(bx,hg.mx+hg.mw*.5,q)+Math.sin(q*8)*18*(1-q),ly=lerp(oy,hg.my-6,q*q*.5+q*.5);for(let j=0;j<bundle;j++)envelope(c,lx+(j-(bundle-1)/2)*10,ly+Math.abs(j-(bundle-1)/2)*2,.55*(S/700)+.25,Math.sin(q*8)*.5);});
+    }
     c.restore();}
   else if(s===4){diagShot(c,W,H,t,p);}
   else if(s===5){
@@ -651,7 +699,7 @@ function drawCutscene(now){
     const hg=houseFront(c,W,H,t);
     const land=ease(p/.35),ox=lerp(W*.95,W/2,land),oy=lerp(H*.02,hg.apexY-S*.045,land);
     const hootT=(p-.45)/.4,hoot=hootT>0&&hootT<1?Math.sin(hootT*Math.PI*2)*.12:0;
-    drawOwlFront(c,ox,oy,S*.0044,p<.35?Math.sin(t*12)*.85:.05,false,hoot);
+    drawFrontOwlFleet(c,ox,oy,S*.0044,p<.35?Math.sin(t*12)*.85:.05,hoot,W);
     once("hoot",()=>setTimeout(owlCall,1700));
     if(hootT>0&&hootT<1){for(let i=0;i<3;i++){const r=((hootT*70+i*22)%60);c.strokeStyle=`rgba(255,240,200,${.6-r/110})`;c.lineWidth=2;c.beginPath();c.arc(ox,oy-S*.02,20+r,-1.1,-.3);c.stroke();c.beginPath();c.arc(ox,oy-S*.02,20+r,-2.8,-2.0);c.stroke();}}
     c.restore();}
@@ -662,7 +710,11 @@ function drawCutscene(now){
   const bar=Math.min(H*.09,60);c.fillStyle="#000";c.fillRect(0,0,W,bar);c.fillRect(0,H-bar,W,bar);
   // título final
   if(s===7){const a=clamp01((t-SHOT_T[7]-.3)/1.1);c.textAlign="center";c.textBaseline="middle";c.globalAlpha=a;c.font=`bold ${Math.min(40,W*.07)}px Georgia`;c.fillStyle="#f5e6bf";c.shadowColor="#d3aa58";c.shadowBlur=18;c.fillText("SEUS PAIS NÃO ESTÃO EM CASA",W/2,H*.46);c.shadowBlur=0;c.font=`${Math.min(18,W*.035)}px Georgia`;c.fillStyle="#d4c6a2";c.fillText("Mas uma carta chegou para você...",W/2,H*.56);c.globalAlpha=1;}
-  cutCaption.textContent=CAPS[s]||"";
+  const owlWord=cutsceneLetterCount===1?"coruja":"corujas",cardWord=cutsceneLetterCount===1?"a carta":"as cartas";
+  if(s===2)cutCaption.textContent=`${owlWord[0].toUpperCase()+owlWord.slice(1)} cortam o céu levando ${cardWord}...`;
+  else if(s===4)cutCaption.textContent=cutsceneLetterCount===1?"A carta cai, procurando a caixa de correio.":"As cartas caem, procurando a caixa de correio.";
+  else if(s===6)cutCaption.textContent=cutsceneLetterCount===1?"A coruja pousa no telhado e pia.":"As corujas pousam no telhado e piam.";
+  else cutCaption.textContent=CAPS[s]||"";
   once("aud0",()=>{});
   if(t>=SHOT_T[SHOT_T.length-1]){finishCutscene();return;}
   cutRAF=requestAnimationFrame(drawCutscene);
@@ -792,8 +844,10 @@ function drawArrivalScene(now){
 
 
 function drawTrunk(now){
-  if(missionStage!=="trunk"&&missionStage!=="trunk-go"&&missionStage!=="spell"&&missionStage!=="complete")return;
-  const x=trunkX,y=trunkY,lev=magicComplete?Math.sin(now/330)*7:0,shake=missionStage==="spell"&&!magicComplete?Math.sin((performance.now()-spellAttemptAt)/42)*2.3:0;
+  if(trunkLoaded||!["trunk","trunk-go","spell","wingardium","carry-to-bike"].includes(missionStage))return;
+  const x=missionStage==="carry-to-bike"?trunkAt.x:trunkX,y=missionStage==="carry-to-bike"?trunkAt.y:trunkY;
+  const lev=(missionStage==="wingardium"||missionStage==="carry-to-bike"||magicComplete)?Math.sin(now/330)*7:0;
+  const shake=missionStage==="spell"&&!magicComplete?Math.sin((performance.now()-spellAttemptAt)/42)*2.3:0;
   ctx.save();ctx.translate(x+shake,y-lev);
   if(magicComplete){const glow=ctx.createRadialGradient(0,-8,2,0,-8,38);glow.addColorStop(0,"rgba(170,224,255,.42)");glow.addColorStop(1,"rgba(170,224,255,0)");ctx.fillStyle=glow;ctx.fillRect(-40,-45,80,65);}
   ctx.fillStyle="rgba(0,0,0,.38)";ctx.beginPath();ctx.ellipse(0,7,19,5,0,0,Math.PI*2);ctx.fill();
@@ -803,20 +857,46 @@ function drawTrunk(now){
   ctx.strokeStyle=magicComplete?"#b8f3ff":"#352316";ctx.lineWidth=1.5;ctx.strokeRect(-16,-10,32,16);
   ctx.restore();
 }
+function drawHagridBike(){
+  ctx.save();ctx.translate(bikeX,bikeY);
+  ctx.fillStyle="rgba(0,0,0,.42)";ctx.beginPath();ctx.ellipse(0,5,38,7,0,0,Math.PI*2);ctx.fill();
+  for(const wx of [-25,25]){ctx.fillStyle="#17191d";ctx.beginPath();ctx.arc(wx,0,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7bdc0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(wx,0,5,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#5f676c";ctx.fillRect(wx-1,-7,2,14);ctx.fillRect(wx-7,-1,14,2);ctx.strokeStyle="#7d4b2f";ctx.lineWidth=2;ctx.beginPath();ctx.arc(wx,0,12,Math.PI,Math.PI*2);ctx.stroke();}
+  ctx.strokeStyle="#713c26";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-25,-2);ctx.lineTo(-10,-13);ctx.lineTo(4,-1);ctx.lineTo(22,-4);ctx.lineTo(8,-15);ctx.lineTo(-10,-13);ctx.moveTo(4,-1);ctx.lineTo(-2,-15);ctx.stroke();
+  ctx.fillStyle="#823e28";ctx.beginPath();ctx.moveTo(-8,-17);ctx.quadraticCurveTo(2,-23,12,-16);ctx.lineTo(9,-9);ctx.lineTo(-7,-10);ctx.closePath();ctx.fill();ctx.fillStyle="#bc7944";ctx.fillRect(-3,-19,8,2);
+  ctx.fillStyle="#251d19";ctx.fillRect(-13,-17,12,3);ctx.fillRect(-16,-20,7,3);ctx.fillStyle="#d5bd81";ctx.fillRect(20,-18,7,3);
+  ctx.strokeStyle="#a8a9a2";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(18,-5);ctx.lineTo(21,-20);ctx.lineTo(29,-22);ctx.stroke();
+  ctx.fillStyle="#f3d58c";ctx.beginPath();ctx.arc(22,-16,4,0,Math.PI*2);ctx.fill();ctx.fillStyle="#5b3d2a";ctx.fillRect(26,-24,7,2);
+  ctx.fillStyle="#55372b";ctx.fillRect(-2,-12,18,12);ctx.fillStyle="#8b5740";ctx.fillRect(0,-10,14,8);ctx.fillStyle="#252124";ctx.fillRect(1,-13,13,3);
+  ctx.fillStyle="#17191d";ctx.beginPath();ctx.arc(7,1,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7bdc0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(7,1,3,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle="#ffe4a0";ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="#12100f";ctx.strokeText("MOTO DO HAGRID",0,20);ctx.fillText("MOTO DO HAGRID",0,20);
+  if(missionStage==="carry-to-bike"){ctx.fillStyle="#fff0bd";ctx.font="bold 8px Georgia";ctx.strokeStyle="#17120f";ctx.lineWidth=2;ctx.strokeText("LEVE A MALA ATÉ AQUI",0,-32);ctx.fillText("LEVE A MALA ATÉ AQUI",0,-32);}
+  ctx.restore();
+}
+
 function drawHagridMap(){
   if(!hagrid.active)return;
   const x=hagrid.x,y=hagrid.y,bob=hagrid.t?Math.sin(hagrid.t*2)*1.1:0;
-  ctx.save();ctx.translate(x,y+bob);
-  ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.ellipse(0,1,8,3,0,0,Math.PI*2);ctx.fill();
-  // Casaco grande em pixel art
-  ctx.fillStyle="#382a21";ctx.fillRect(-7,-17,14,16);ctx.fillStyle="#58402c";ctx.fillRect(-6,-16,12,13);ctx.fillStyle="#2f261f";ctx.fillRect(-2,-15,4,13);
-  // Cabeça e cabelo
-  ctx.fillStyle="#b9825f";ctx.fillRect(-4,-24,8,8);ctx.fillStyle="#3b2c23";ctx.fillRect(-5,-26,10,4);ctx.fillRect(-5,-23,2,7);ctx.fillRect(3,-23,2,7);
-  // Barba espessa, olhos e cinto
-  ctx.fillStyle="#38291f";ctx.fillRect(-4,-19,8,5);ctx.fillStyle="#e2c17b";ctx.fillRect(-1,-9,2,2);
-  ctx.fillStyle="#211b18";ctx.fillRect(-2,-22,1,1);ctx.fillRect(2,-22,1,1);
-  ctx.fillStyle="#a77b4d";ctx.fillRect(-7,-11,14,2);
-  ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="#17120f";ctx.strokeText("Hagrid",0,-28);ctx.fillStyle="#fff0ca";ctx.fillText("Hagrid",0,-28);
+  ctx.save();ctx.translate(Math.round(x),Math.round(y+bob));
+  ctx.fillStyle="rgba(0,0,0,.38)";ctx.beginPath();ctx.ellipse(0,1,17,4,0,0,Math.PI*2);ctx.fill();
+  // Silhueta alta e corpulenta, no mesmo pixel art dos outros personagens.
+  ctx.fillStyle="#2c211d";ctx.fillRect(-15,-37,30,34);ctx.fillRect(-18,-31,36,21);
+  ctx.fillStyle="#483328";ctx.fillRect(-13,-35,26,29);ctx.fillRect(-17,-27,34,17);
+  ctx.fillStyle="#65503b";ctx.fillRect(-13,-32,7,22);ctx.fillRect(6,-32,7,22);
+  ctx.fillStyle="#241d18";ctx.fillRect(-6,-34,12,27);
+  ctx.fillStyle="#31241e";ctx.fillRect(-20,-28,5,18);ctx.fillRect(15,-28,5,18);
+  ctx.fillStyle="#bf8966";ctx.fillRect(-20,-12,5,5);ctx.fillRect(15,-12,5,5);
+  ctx.fillStyle="#201b18";ctx.fillRect(-14,-5,11,5);ctx.fillRect(3,-5,11,5);
+  ctx.fillStyle="#785735";ctx.fillRect(-13,-7,10,2);ctx.fillRect(3,-7,10,2);
+  // rosto largo, cabelo comprido e barba volumosa
+  ctx.fillStyle="#34271f";ctx.fillRect(-12,-49,24,16);ctx.fillRect(-15,-45,5,12);ctx.fillRect(10,-45,5,12);
+  ctx.fillStyle="#bf8966";ctx.fillRect(-9,-46,18,15);ctx.fillRect(-12,-42,3,6);ctx.fillRect(9,-42,3,6);
+  ctx.fillStyle="#32261f";ctx.fillRect(-11,-49,22,5);ctx.fillRect(-13,-45,4,5);ctx.fillRect(9,-45,4,5);
+  ctx.fillStyle="#382920";ctx.fillRect(-8,-37,16,9);ctx.fillRect(-10,-34,20,6);ctx.fillRect(-8,-28,16,4);
+  ctx.fillStyle="#211b18";ctx.fillRect(-6,-41,3,2);ctx.fillRect(3,-41,3,2);
+  ctx.fillStyle="#382920";ctx.fillRect(-9,-39,7,2);ctx.fillRect(2,-39,7,2);
+  ctx.fillStyle="#a07748";ctx.fillRect(-17,-13,34,3);ctx.fillStyle="#d5b665";ctx.fillRect(-2,-14,5,5);
+  ctx.fillStyle="#806246";ctx.fillRect(-11,-23,3,2);ctx.fillRect(8,-18,3,2);ctx.fillRect(-8,-9,2,2);
+  ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="#17120f";ctx.strokeText("Hagrid",0,-52);ctx.fillStyle="#fff0ca";ctx.fillText("Hagrid",0,-52);
   ctx.restore();
 }
 
@@ -839,7 +919,7 @@ function draw(now){
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
-  drawDoors(lastDt);drawTrunk(now);drawHagridMap();
+  drawDoors(lastDt);drawHagridBike();drawTrunk(now);drawHagridMap();
   Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
   ctx.restore();
   roomEl.textContent=roomName();
