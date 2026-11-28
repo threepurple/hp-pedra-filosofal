@@ -41,6 +41,8 @@ filter:drop-shadow(0 4px 8px rgba(0,0,0,.7))}
 #playBtn{padding:14px 56px;font:inherit;font-size:clamp(20px,5vw,28px);letter-spacing:3px;border:3px solid #ffe08a;border-radius:12px;
 background:linear-gradient(#5a1519,#2c080a);color:#ffe9a8;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 #playBtn:active{transform:scale(.96)}
+#coopBtn{margin-top:-3vh;padding:12px 48px;font:inherit;font-size:clamp(18px,4.5vw,24px);letter-spacing:3px;border:3px solid #9bd0ff;border-radius:12px;background:linear-gradient(#17315a,#0a1730);color:#d6ecff;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#coopBtn:active{transform:scale(.96)}
 #muteBtn{position:absolute;top:12px;left:14px;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 10px;font:inherit;font-size:15px;cursor:pointer}
 #soon{position:absolute;bottom:7%;left:0;right:0;text-align:center;color:#fff;font-size:15px;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s}
 #changeLang{position:absolute;top:12px;right:14px;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
@@ -73,6 +75,7 @@ background:linear-gradient(#5a1519,#2c080a);color:#ffe9a8;cursor:pointer;box-sha
     <img id="titleImg" src="assets/titulo.png" alt="Harry Potter e a Pedra Filosofal">
     <div id="titleText"></div>
     <button id="playBtn">JOGAR</button>
+    <button id="coopBtn">CO-OP</button>
   </div>
   <div id="soon"></div>
 </div>
@@ -246,6 +249,7 @@ function openMenu(){
 document.getElementById("playBtn").onclick=()=>{
   location.href="casa.html";
 };
+document.getElementById("coopBtn").onclick=()=>{location.href="casa.html?mode=coop";};
 document.getElementById("changeLang").onclick=()=>{cancelAnimationFrame(raf);buildLang();show("lang");};
 addEventListener("resize",()=>{if(document.getElementById("menu").classList.contains("active"))initClouds();});
 
