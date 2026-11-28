@@ -195,7 +195,7 @@ item(5,5,8,8,"bed2"); item(10,4,11,6,"wardrobe");
 item(4,14,5,16,"shower"); item(7,14,8,14,"sink2"); item(10,14,11,14,"toilet2");
 item(4,18,5,20,"shower"); item(7,18,8,18,"sink2"); item(10,18,11,18,"toilet2");
 item(14,4,15,5,"fridge"); item(17,4,18,5,"stove"); item(20,4,22,5,"sink"); item(25,7,29,9,"table");
-item(18,26,24,27,"sofa"); item(19,30,23,31,"tv"); item(18,19,24,23,"rugtable",false);
+item(18,26,24,27,"sofa"); item(26,30,30,31,"tv"); item(18,19,24,23,"rugtable",false);
 item(35,27,39,28,"bench");
 
 const ROOMS=[[4,4,11,12,"Quarto da mãe e do pai"],[4,14,11,16,"Banheiro 2"],[4,18,11,20,"Banheiro"],[4,22,11,31,"Quarto do Misael"],
@@ -318,14 +318,12 @@ function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,c
 const SPEED=60, HW=0.28*T;
 const keys={up:false,down:false,left:false,right:false};
 const hagrid={x:0,y:0,active:false,t:0};let hagridFollow=false,spellAttemptAt=0,questSpeechTimer=0,magicComplete=false;
-const trunkX=9*T,trunkY=29*T;let trunkAt={x:trunkX,y:trunkY},trunkLoaded=false;const bikeX=29*T,bikeY=37*T;
+const trunkX=9*T,trunkY=29*T;let trunkAt={x:trunkX,y:trunkY},trunkLoaded=false;const bikeX=25*T,bikeY=37*T;
 const trunkBtn=document.getElementById("trunkBtn"),spellPanel=document.getElementById("spellPanel"),spellStatus=document.getElementById("spellStatus"),questSpeech=document.getElementById("questSpeech");
 function setQuestSpeech(text,ms=4300){questSpeech.textContent=text;questSpeech.classList.add("on");clearTimeout(questSpeechTimer);questSpeechTimer=setTimeout(()=>questSpeech.classList.remove("on"),ms);}
 function blocked(px,py){
   // Porta da frente trancada durante a busca pelos pais.
   if(missionStage==="search"&&px>=21*T&&px<24*T&&py>=31*T)return true;
-  // Deixa livre o vão e o pequeno corredor do degrau: nada no piso deve prender o jogador.
-  if(missionStage!=="search"&&px>=20*T&&px<=25*T&&py>=31*T&&py<35*T)return false;
   for(const [dx,dy] of [[-HW,-5],[HW,-5],[-HW,0],[HW,0]]){
     const cx=Math.floor((px+dx)/T),cy=Math.floor((py+dy)/T);
     if(cx<0||cy<0||cx>=N||cy>=N||solid[cy][cx])return true;}
