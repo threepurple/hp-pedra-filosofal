@@ -353,7 +353,8 @@ function update(dt){
   if(hagrid.active&&hagridFollow&&missionStage!=="spell"){
     const dx=P.x-hagrid.x,dy=P.y-hagrid.y,dist=Math.hypot(dx,dy),want=39;
     if(dist>want){const step=Math.min(dist-want,30*dt),mx=dx/dist*step,my=dy/dist*step;
-      if(!blocked(hagrid.x+mx,hagrid.y))hagrid.x+=mx;else if(!blocked(hagrid.x,hagrid.y+my))hagrid.y+=my;
+      if(!blocked(hagrid.x+mx,hagrid.y))hagrid.x+=mx;
+      if(!blocked(hagrid.x,hagrid.y+my))hagrid.y+=my;
       if(dist>260){hagrid.x=P.x-dx/dist*want;hagrid.y=P.y-dy/dist*want;}
       hagrid.t+=dt*5;
     }else hagrid.t=0;
