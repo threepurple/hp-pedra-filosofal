@@ -118,7 +118,7 @@ body.touch.portrait #rotate{display:flex}
 
 <div id="questSpeech" role="status"></div>
 <div id="skyHint">Segure no céu para mirar e, com outro dedo, aperte 💫 para lançar Estupefaça!</div>
-<button id="skyAttack" aria-label="Segurar para lançar Estupefaça">💫</button>
+<button id="skyAttack" aria-label="Lançar Estupefaça">💫</button>
 <button id="trunkBtn">🧳 Tentar levantar a mala</button>
 <div id="spellPanel" aria-modal="true" role="dialog" aria-labelledby="spellTitle">
   <section id="spellCard">
@@ -460,7 +460,7 @@ cv.addEventListener("pointerdown",e=>{if(!skyRide.active)return;skyPointerAim(e)
 cv.addEventListener("pointermove",e=>{if(skyRide.active)skyPointerAim(e)});
 function skyFire(now){
   if(!skyRide.active||!skyRide.attackReady||!skyRide.attackHeld||now-skyRide.lastShot<390)return;
-  skyRide.lastShot=now;const w=innerWidth,h=innerHeight,sx=w*.40,sy=h*.65,tx=skyRide.aim.active?skyRide.aim.x:w*.78,ty=skyRide.aim.active?skyRide.aim.y:h*.44;
+  skyRide.lastShot=now;const w=innerWidth,h=innerHeight,scale=Math.min(w/760,h/420,1.2),sx=w*.51+14*scale,sy=h*.69-103*scale,tx=skyRide.aim.active?skyRide.aim.x:w*.78,ty=skyRide.aim.active?skyRide.aim.y:h*.44;
   const shot={x:sx,y:sy,tx,ty,born:now,duration:330};skyRide.shots.push(shot);
   for(const enemy of skyRide.enemies){const ex=enemy.x,ey=enemy.y;if(Math.hypot(ex-tx,ey-ty)<58){enemy.hp=0;skyRide.defeated++;break;}}
 }
@@ -485,6 +485,10 @@ function skyBike(c,w,h,now){
   // rodas e quadro — perfil lateral, apontado para a direita
   for(const wx of [-78,78]){c.fillStyle="#111c2c";c.beginPath();c.arc(wx,19,35,0,7);c.fill();c.strokeStyle="#c1d2de";c.lineWidth=4;c.beginPath();c.arc(wx,19,27,0,7);c.stroke();c.strokeStyle="#738b9e";c.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.moveTo(wx,19);c.lineTo(wx+Math.cos(a)*26,19+Math.sin(a)*26);c.stroke();}}
   c.strokeStyle="#a24327";c.lineWidth=8;c.lineCap="round";c.beginPath();c.moveTo(-78,19);c.lineTo(-20,-30);c.lineTo(18,19);c.lineTo(78,19);c.lineTo(35,-38);c.lineTo(-20,-30);c.lineTo(18,19);c.stroke();
+  // Tanque, motor, escapamento e para-lamas distinguem a moto de uma bicicleta.
+  c.fillStyle="#9c3a28";c.beginPath();c.moveTo(-1,-54);c.quadraticCurveTo(25,-70,54,-49);c.lineTo(44,-35);c.lineTo(2,-39);c.closePath();c.fill();c.fillStyle="#d57a45";c.fillRect(13,-54,21,3);
+  c.fillStyle="#252b30";c.fillRect(-17,-28,54,40);c.fillStyle="#8e9ca4";c.fillRect(-12,-23,42,28);c.fillStyle="#39464c";for(let n=0;n<5;n++)c.fillRect(-8,-20+n*5,34,2);c.fillStyle="#c5d2d7";c.beginPath();c.arc(9,-3,11,0,7);c.fill();c.fillStyle="#6b7c85";c.beginPath();c.arc(9,-3,6,0,7);c.fill();
+  c.strokeStyle="#c5d2d7";c.lineWidth=5;c.beginPath();c.moveTo(14,10);c.lineTo(-54,13);c.lineTo(-82,7);c.stroke();c.strokeStyle="#7d3425";c.lineWidth=6;for(const wx of [-78,78]){c.beginPath();c.arc(wx,19,39,Math.PI*1.08,Math.PI*1.92);c.stroke();}
   c.fillStyle="#6a291e";c.fillRect(-38,-54,67,13);c.fillStyle="#a3482a";c.fillRect(-30,-51,49,7);c.fillStyle="#211b1a";c.fillRect(-6,-59,45,6);
   c.strokeStyle="#c6d3da";c.lineWidth=5;c.beginPath();c.moveTo(70,-32);c.lineTo(95,-52);c.lineTo(108,-50);c.stroke();c.fillStyle="#ffe9a8";c.beginPath();c.arc(98,-49,7,0,7);c.fill();
   // mala presa atrás
