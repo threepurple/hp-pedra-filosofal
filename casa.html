@@ -290,7 +290,7 @@ let started=false;
 function update(dt){
   if(!started)return;
   const P=players[myId];if(!P)return;
-  let vx=(keys.right?1:0)-(keys.left?1:0)+joy.x,vy=(keys.down?1:0)-(keys.up?1:0)+joy.y;
+  let vx=letterOverlay.classList.contains("on")?0:(keys.right?1:0)-(keys.left?1:0)+joy.x,vy=letterOverlay.classList.contains("on")?0:(keys.down?1:0)-(keys.up?1:0)+joy.y;
   const mag=Math.min(1,Math.hypot(vx,vy));
   P.moving=mag>0.05;
   if(P.moving){
@@ -360,7 +360,7 @@ function updateMission(){
 setInterval(updateMission,250);
 if(new URLSearchParams(location.search).get("cut")==="1")setTimeout(()=>{started=true;startCutscene();},400);
 const letterOverlay=document.getElementById("letterOverlay");
-function closeLetter(){letterOverlay.classList.remove("on");letterBtn.focus();}
+function closeLetter(){letterOverlay.classList.remove("on");Object.keys(keys).forEach(k=>keys[k]=false);}
 document.getElementById("closeLetter").addEventListener("click",closeLetter);
 letterOverlay.addEventListener("click",e=>{if(e.target===letterOverlay)closeLetter();});
 function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta de Hogwarts recebida!</span>";letterOverlay.classList.add("on");document.getElementById("closeLetter").focus();}
@@ -762,7 +762,7 @@ document.addEventListener("pointerdown",()=>{
 const KM={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 addEventListener("keydown",e=>{
   if(e.target&&e.target.tagName==="INPUT")return;
-  if(e.key==="Escape"&&letterOverlay.classList.contains("on")){closeLetter();return;}
+  if(letterOverlay.classList.contains("on")){if(e.key==="Escape")closeLetter();return;}
   if(!KM[e.key])return;
   if(inputMode!=="keyboard"){setMode("keyboard");joy.x=0;joy.y=0;knob.style.transform="";}
   keys[KM[e.key]]=true;e.preventDefault();
