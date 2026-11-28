@@ -117,7 +117,7 @@ body.touch.portrait #rotate{display:flex}
 <button id="letterBtn">✉ Pegar a carta</button>
 
 <div id="questSpeech" role="status"></div>
-<div id="skyHint">Segure no céu para mirar e mantenha 💫 pressionado para lançar Estupefaça!</div>
+<div id="skyHint">Segure no céu para mirar e, com outro dedo, aperte 💫 para lançar Estupefaça!</div>
 <button id="skyAttack" aria-label="Segurar para lançar Estupefaça">💫</button>
 <button id="trunkBtn">🧳 Tentar levantar a mala</button>
 <div id="spellPanel" aria-modal="true" role="dialog" aria-labelledby="spellTitle">
@@ -445,11 +445,11 @@ function updateMission(){
   }
 }
 // ================= VOO NO CÉU: MOTO, BRUXOS E ESTUPEFAÇA =================
-const skyRide={active:false,pending:false,start:0,last:0,lastShot:0,lastSpawn:0,attackReady:false,attackHeld:false,aim:{x:0,y:0,active:false},enemies:[],shots:[],defeated:0,clouds:[]};
+const skyRide={active:false,pending:false,start:0,last:0,lastShot:0,lastSpawn:0,attackReady:false,attackHeld:false,taught:false,aim:{x:0,y:0,active:false},enemies:[],shots:[],defeated:0,clouds:[]};
 const skyAttackBtn=document.getElementById("skyAttack"),skyHint=document.getElementById("skyHint");
 function startSkyRide(){
   if(skyRide.active)return;
-  skyRide.active=true;skyRide.pending=false;skyRide.start=performance.now();skyRide.last=skyRide.start;skyRide.lastShot=0;skyRide.lastSpawn=0;skyRide.attackReady=false;skyRide.attackHeld=false;skyRide.enemies=[];skyRide.shots=[];skyRide.defeated=0;
+  skyRide.active=true;skyRide.pending=false;skyRide.start=performance.now();skyRide.last=skyRide.start;skyRide.lastShot=0;skyRide.lastSpawn=0;skyRide.attackReady=false;skyRide.attackHeld=false;skyRide.taught=false;skyRide.enemies=[];skyRide.shots=[];skyRide.defeated=0;
   skyRide.clouds=Array.from({length:10},(_,i)=>({x:(i/10)*innerWidth+Math.random()*120,y:innerHeight*(.12+Math.random()*.68),s:.6+Math.random()*1.3,speed:18+Math.random()*28}));
   missionStage="sky-ride";hagridFollow=false;joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false);
   document.getElementById("room").textContent="Acima das nuvens";missionEl.innerHTML="<b>📋 Missão</b>Voe com Hagrid até Hogwarts.";
@@ -472,8 +472,9 @@ addEventListener("keydown",e=>skyKeyAttack(e,true));addEventListener("keyup",e=>
 function updateSky(now){
   const w=innerWidth,h=innerHeight,elapsed=(now-skyRide.start)/1000,dt=Math.min(.06,(now-skyRide.last)/1000);skyRide.last=now;
   skyRide.clouds.forEach(c=>{c.x-=c.speed*dt;if(c.x<-190*c.s){c.x=w+80;c.y=h*(.08+Math.random()*.78);}});
-  if(elapsed>4.8&&!skyRide.attackReady){skyRide.attackReady=true;skyAttackBtn.classList.add("on");skyHint.classList.add("on");setQuestSpeech("Hagrid: Bruxos das trevas! Toma minha varinha. Segure para mirar e aperte 💫: Estupefaça!",6200);missionEl.innerHTML="<b>📋 Missão</b>Segure no céu para mirar e use 💫 para atingir os bruxos das trevas.";}
-  if(skyRide.attackReady){skyFire(now);if(now-skyRide.lastSpawn>2450&&skyRide.enemies.length<3){skyRide.lastSpawn=now;skyRide.enemies.push({x:w+70,y:h*(.28+Math.random()*.34),phase:Math.random()*6.28,hp:1,speed:45+Math.random()*26});}
+  if(elapsed>3&&!skyRide.taught){skyRide.taught=true;skyRide.enemies.push({x:w*.78,y:h*.38,phase:0,hp:1,speed:25});setQuestSpeech("Hagrid: Bruxos das trevas! Toma minha varinha. Seu primeiro feitiço de ataque é ESTUPEFAÇA!",6400);missionEl.innerHTML="<b>📋 Missão</b>Hagrid está ensinando Estupefaça!";}
+  if(elapsed>9.6&&!skyRide.attackReady){skyRide.attackReady=true;skyAttackBtn.classList.add("on");skyHint.classList.add("on");missionEl.innerHTML="<b>📋 Missão</b>Segure no céu para mirar e aperte 💫 para atingir os bruxos das trevas.";}
+  if(skyRide.taught){if(skyRide.attackReady){skyFire(now);if(now-skyRide.lastSpawn>2450&&skyRide.enemies.length<3){skyRide.lastSpawn=now;skyRide.enemies.push({x:w+70,y:h*(.28+Math.random()*.34),phase:Math.random()*6.28,hp:1,speed:45+Math.random()*26});}}
     for(const e of skyRide.enemies){e.x-=e.speed*dt;e.y+=Math.sin(now/360+e.phase)*16*dt;}skyRide.enemies=skyRide.enemies.filter(e=>e.x>-70&&e.hp>0);
     skyRide.shots=skyRide.shots.filter(q=>now-q.born<q.duration+80);
   }
@@ -507,14 +508,14 @@ function drawSkyScene(now){
   // wind streaks
   ctx.strokeStyle="rgba(255,255,255,.4)";ctx.lineWidth=2;for(let i=0;i<6;i++){const x=((i*183-now*.11)%(w+160)+w+160)%(w+160)-80,y=h*(.15+i*.11);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+70,y);ctx.stroke();}
   skyBike(ctx,w,h,now);
-  if(skyRide.attackReady)skyRide.enemies.forEach(e=>drawDarkWizard(ctx,e,now));
+  if(skyRide.taught)skyRide.enemies.forEach(e=>drawDarkWizard(ctx,e,now));
   for(const q of skyRide.shots){const t=Math.min(1,(now-q.born)/q.duration),x=q.x+(q.tx-q.x)*t,y=q.y+(q.ty-q.y)*t;ctx.save();ctx.strokeStyle="#f3ceff";ctx.lineWidth=5;ctx.shadowColor="#d93cff";ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(x-13,y+5);ctx.lineTo(x,y);ctx.lineTo(x+15,y-7);ctx.stroke();ctx.restore();}
   // clouds sweep across foreground for a clear sense of flight
   const pass=((now*.00009)%1.5);skyCloud(ctx,w+120-pass*(w+360),h*.58,.95);
   if(skyRide.aim.active&&skyRide.attackReady){const a=skyRide.aim;ctx.save();ctx.strokeStyle="#d9fbff";ctx.lineWidth=2;ctx.shadowColor="#44eaff";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(a.x,a.y,13,0,7);ctx.moveTo(a.x-20,a.y);ctx.lineTo(a.x-6,a.y);ctx.moveTo(a.x+6,a.y);ctx.lineTo(a.x+20,a.y);ctx.moveTo(a.x,a.y-20);ctx.lineTo(a.x,a.y-6);ctx.moveTo(a.x,a.y+6);ctx.lineTo(a.x,a.y+20);ctx.stroke();ctx.restore();}
   if(elapsed<1.2){ctx.fillStyle=`rgba(0,0,0,${.36*(1-elapsed/1.2)})`;ctx.fillRect(0,0,w,h);}
-  if(elapsed>1.3&&elapsed<4.5){ctx.fillStyle="rgba(3,14,29,.72)";ctx.fillRect(w*.08,h*.12,w*.84,58);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(16,Math.min(23,w*.026))}px Georgia`;ctx.textAlign="center";ctx.fillText(elapsed<2.7?"A moto atravessa as nuvens...":"Hagrid: Segure minha varinha! Vou ensinar seu primeiro feitiço de ataque.",w/2,h*.12+37);}
-  if(skyRide.attackReady){ctx.fillStyle="rgba(3,14,29,.76)";ctx.fillRect(w*.06,h*.08,w*.62,44);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(14,Math.min(20,w*.023))}px Georgia`;ctx.textAlign="left";ctx.fillText("ESTUPEFAÇA!  Bruxos derrotados: "+skyRide.defeated,w*.08,h*.08+28);}
+  if(elapsed>1.3&&elapsed<3){ctx.fillStyle="rgba(3,14,29,.72)";ctx.fillRect(w*.08,h*.12,w*.84,58);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(16,Math.min(23,w*.026))}px Georgia`;ctx.textAlign="center";ctx.fillText(elapsed<2.7?"A moto atravessa as nuvens...":"Hagrid: Segure minha varinha! Vou ensinar seu primeiro feitiço de ataque.",w/2,h*.12+37);}
+  if(skyRide.attackReady){ctx.fillStyle="rgba(3,14,29,.76)";ctx.fillRect(w*.39,h*.08,w*.40,40);ctx.fillStyle="#fff0c4";ctx.font=`bold ${Math.max(14,Math.min(20,w*.023))}px Georgia`;ctx.textAlign="left";ctx.fillText("ESTUPEFAÇA!  Bruxos derrotados: "+skyRide.defeated,w*.41,h*.08+26);}
 }
 function isSkyTest(){return new URLSearchParams(location.search).get("sky")==="1";}
 
