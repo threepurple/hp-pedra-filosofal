@@ -74,7 +74,7 @@ function item(x0,y0,x1,y1,kind,block=true){furn.push({x0,y0,x1,y1,kind});if(bloc
 
 // pisos da casa (interior x4..31, y4..31)
 fillF(3,3,32,32,"wood");
-fillF(4,4,11,12,"wood2");       // quarto da mãe
+fillF(4,4,11,12,"wood2");       // quarto da mãe e do pai
 fillF(4,14,11,16,"tile");       // banheiro 2
 fillF(4,18,11,20,"tile");       // banheiro
 fillF(4,22,11,31,"carpet");     // quarto do Misael
@@ -87,7 +87,7 @@ fillS(12,3,12,32);
 // paredes horizontais dos quartos da esquerda
 fillS(4,13,12,13); fillS(4,17,12,17); fillS(4,21,12,21);
 // portas
-fillS(12,8,12,9,false);   // quarto da mãe
+fillS(12,8,12,9,false);   // quarto da mãe e do pai
 fillS(12,15,12,16,false); // banheiro 2
 fillS(12,19,12,20,false); // banheiro
 fillS(12,26,12,27,false); // quarto do Misael
@@ -107,7 +107,7 @@ item(14,4,15,5,"fridge"); item(17,4,18,5,"stove"); item(20,4,22,5,"sink"); item(
 item(18,26,24,27,"sofa"); item(19,30,23,31,"tv"); item(18,19,24,23,"rugtable",false);
 item(35,27,39,28,"bench");
 
-const ROOMS=[[4,4,11,12,"Quarto dos pais"],[4,14,11,16,"Banheiro 2"],[4,18,11,20,"Banheiro"],[4,22,11,31,"Quarto do Misael"],
+const ROOMS=[[4,4,11,12,"Quarto da mãe e do pai"],[4,14,11,16,"Banheiro 2"],[4,18,11,20,"Banheiro"],[4,22,11,31,"Quarto do Misael"],
   [13,4,31,11,"Cozinha"],[13,12,31,31,"Sala"],[34,26,40,32,"Oficina"]];
 
 // ================= TEXTURAS DE PIXEL ART =================
@@ -256,7 +256,7 @@ function roomName(){const P=players[myId];const cx=P.x/T,cy=P.y/T;for(const[a,b,
   return(cx>3&&cx<33&&cy>3&&cy<33)?"Corredor":"Quintal";}
 const roomEl=document.getElementById("room");
 // ================= MISSÕES / CUTSCENE =================
-const MISSAO=[["Quarto dos pais","Quarto dos pais"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina"]];
+const MISSAO=[["Quarto da mãe e do pai","Quarto da mãe e do pai"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina"]];
 const visited=new Set();const missionEl=document.getElementById("mission");let missionStage="search"; // search -> letter -> done
 let cutActive=false,cutStarted=0,cutCtx=null,cutCanvas=document.getElementById("cutCanvas"),cutCaption=document.getElementById("cutCaption");
 let cutRAF=0,windCtx=null,windGain=null,windSource=null,windFilter=null;
@@ -302,8 +302,7 @@ function updateMission(){
     if(near&&letterBtn.dataset.auto==="1")takeLetter();
   }else{
     letterBtn.classList.remove("on");
-    const P=players[myId];const nearParents=PARENTS.some(q=>Math.hypot(P.x-q.x,P.y-q.y)<T*1.65);
-    missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>"+(nearParents?"<br><span>Seus pais: ‘Oi, Misael! Chegou uma carta pra você.’</span>":"");
+    missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
   }
 }
 setInterval(updateMission,250);
@@ -525,30 +524,13 @@ function drawCutscene(now){
   // cinema: tarjas pretas
   const bar=Math.min(H*.09,60);c.fillStyle="#000";c.fillRect(0,0,W,bar);c.fillRect(0,H-bar,W,bar);
   // título final
-  if(s===7){const a=clamp01((t-SHOT_T[7]-.3)/1.1);c.textAlign="center";c.textBaseline="middle";c.globalAlpha=a;c.font=`bold ${Math.min(40,W*.07)}px Georgia`;c.fillStyle="#f5e6bf";c.shadowColor="#d3aa58";c.shadowBlur=18;c.fillText("SEUS PAIS ESTÃO EM CASA",W/2,H*.46);c.shadowBlur=0;c.font=`${Math.min(18,W*.035)}px Georgia`;c.fillStyle="#d4c6a2";c.fillText("E uma carta chegou para você...",W/2,H*.56);c.globalAlpha=1;}
+  if(s===7){const a=clamp01((t-SHOT_T[7]-.3)/1.1);c.textAlign="center";c.textBaseline="middle";c.globalAlpha=a;c.font=`bold ${Math.min(40,W*.07)}px Georgia`;c.fillStyle="#f5e6bf";c.shadowColor="#d3aa58";c.shadowBlur=18;c.fillText("SEUS PAIS NÃO ESTÃO EM CASA",W/2,H*.46);c.shadowBlur=0;c.font=`${Math.min(18,W*.035)}px Georgia`;c.fillStyle="#d4c6a2";c.fillText("Mas uma carta chegou para você...",W/2,H*.56);c.globalAlpha=1;}
   cutCaption.textContent=CAPS[s]||"";
   once("aud0",()=>{});
   if(t>=SHOT_T[SHOT_T.length-1]){finishCutscene();return;}
   cutRAF=requestAnimationFrame(drawCutscene);
 }
 
-// Os pais estão em casa, juntos no quarto deles.
-const PARENTS=[{x:8.1*T,y:10.6*T,role:"Mãe",shirt:"#7b3150",hair:"#493024",skin:"#e1b78f"},
-               {x:10.0*T,y:10.6*T,role:"Pai",shirt:"#315c77",hair:"#46352a",skin:"#d8ae85"}];
-function drawParent(p){
-  const x=p.x,y=p.y;
-  // sombra + corpo pixelizado, cabeça, cabelo, braços e sapatos
-  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(x,y,7,2.8,0,0,7);ctx.fill();
-  ctx.fillStyle="#263342";ctx.fillRect(x-4,y-7,3,7);ctx.fillRect(x+1,y-7,3,7); // calças
-  ctx.fillStyle="#242126";ctx.fillRect(x-5,y-1,4,2);ctx.fillRect(x+1,y-1,4,2);
-  ctx.fillStyle=p.shirt;ctx.fillRect(x-6,y-15,12,9);ctx.fillRect(x-8,y-14,3,7);ctx.fillRect(x+5,y-14,3,7);
-  ctx.fillStyle=p.skin;ctx.fillRect(x-2,y-18,4,4);ctx.fillRect(x-8,y-8,3,3);ctx.fillRect(x+5,y-8,3,3);
-  ctx.fillStyle=p.skin;ctx.fillRect(x-4,y-26,8,8);ctx.fillStyle=p.hair;ctx.fillRect(x-4,y-27,8,3);ctx.fillRect(x-5,y-25,2,5);ctx.fillRect(x+3,y-25,2,4);
-  ctx.fillStyle="#30251f";ctx.fillRect(x-2,y-22,1,1);ctx.fillRect(x+2,y-22,1,1);ctx.fillStyle="#8d4c3c";ctx.fillRect(x-1,y-20,2,1);
-  // nome aparece por cima da cabeça
-  ctx.font="bold 5px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="rgba(0,0,0,.8)";ctx.strokeText(p.role,x,y-30);ctx.fillStyle="#ffe8b0";ctx.fillText(p.role,x,y-30);
-}
-function drawParents(){for(const p of PARENTS)drawParent(p);}
 function drawPlayer(q,now){
   const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
   const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
@@ -569,7 +551,6 @@ function draw(now){
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
   drawDoors(lastDt);
-  drawParents();
   Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
   ctx.restore();
   roomEl.textContent=roomName();
