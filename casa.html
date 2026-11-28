@@ -363,7 +363,7 @@ const letterOverlay=document.getElementById("letterOverlay");
 function closeLetter(){letterOverlay.classList.remove("on");Object.keys(keys).forEach(k=>keys[k]=false);}
 document.getElementById("closeLetter").addEventListener("click",closeLetter);
 letterOverlay.addEventListener("click",e=>{if(e.target===letterOverlay)closeLetter();});
-function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta de Hogwarts recebida!</span>";letterOverlay.classList.add("on");document.getElementById("closeLetter").focus();}
+function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta de Hogwarts recebida!</span>";letterOverlay.classList.add("on");document.getElementById("closeLetter").focus({preventScroll:true});document.getElementById("letterPaper").scrollTop=0;}
 letterBtn.addEventListener("click",takeLetter);
 addEventListener("keydown",e=>{if((e.key==="e"||e.key==="E"||e.key===" ")&&missionStage==="letter")takeLetter();});
 // ---------- CUTSCENE v2: planos com cortes, zoom e vista diagonal ----------
