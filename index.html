@@ -174,8 +174,16 @@ const MEL=[["B4",1],["E5",1.5],["G5",.5],["F#5",1],["E5",2],["B5",1],["A5",3],["
  ["C6",1.5],["B5",.5],["A#5",1],["A#4",2],["G5",1],["E5",3]];
 NOTE["A#4"]=466.16;
 let actx=null,master=null,musicOn=true,musicStarted=false,loopTimer=0;
+let mp3=null;
 function playMusic(){
   if(musicStarted)return;musicStarted=true;
+  // Se existir assets/music/tema.mp3, toca ele; senão usa a melodia sintetizada
+  fetch("assets/music/tema.mp3",{method:"HEAD"}).then(r=>{
+    if(r.ok){mp3=new Audio("assets/music/tema.mp3");mp3.loop=true;mp3.volume=.6;mp3.muted=!musicOn;mp3.play().catch(()=>playSynth());}
+    else playSynth();
+  }).catch(playSynth);
+}
+function playSynth(){
   actx=new (window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=musicOn?.5:0;master.connect(actx.destination);
   // eco leve
   const dl=actx.createDelay(1);dl.delayTime.value=.32;const fb=actx.createGain();fb.gain.value=.3;dl.connect(fb);fb.connect(dl);master.connect(dl);dl.connect(actx.destination);
@@ -192,7 +200,7 @@ function playMusic(){
   }
   loop();
 }
-function toggleMute(){musicOn=!musicOn;if(master)master.gain.value=musicOn?.5:0;document.getElementById("muteBtn").textContent=musicOn?"🔊":"🔇";}
+function toggleMute(){musicOn=!musicOn;if(master)master.gain.value=musicOn?.5:0;if(mp3)mp3.muted=!musicOn;document.getElementById("muteBtn").textContent=musicOn?"🔊":"🔇";}
 document.getElementById("muteBtn").onclick=toggleMute;
 
 // =============== MENU ===============
