@@ -177,9 +177,9 @@ let actx=null,master=null,musicOn=true,musicStarted=false,loopTimer=0;
 let mp3=null;
 function playMusic(){
   if(musicStarted)return;musicStarted=true;
-  // Se existir assets/music/tema.mp3, toca ele; senão usa a melodia sintetizada
-  fetch("assets/music/tema.mp3",{method:"HEAD"}).then(r=>{
-    if(r.ok){mp3=new Audio("assets/music/tema.mp3");mp3.loop=true;mp3.volume=.6;mp3.muted=!musicOn;mp3.play().catch(()=>playSynth());}
+  // Se existir assets/music/01%20-%20Prologue.mp3, toca ele; senão usa a melodia sintetizada
+  fetch("assets/music/01%20-%20Prologue.mp3",{method:"HEAD"}).then(r=>{
+    if(r.ok){mp3=new Audio("assets/music/01%20-%20Prologue.mp3");mp3.loop=true;mp3.volume=.6;mp3.muted=!musicOn;mp3.play().catch(()=>playSynth());}
     else playSynth();
   }).catch(playSynth);
 }
