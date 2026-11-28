@@ -618,7 +618,7 @@ function diagShot(c,W,H,t,p){
   const e=ease(p);const sx0=W*.12,sy0=-H*.05;const tx=sx+sw*.5,ty=sy+sh*.5;
   const x=lerp(sx0,tx,e)+Math.sin(p*10)*60*(1-e),y=lerp(sy0,ty-6,e*e*.6+e*.4);
   const rot=Math.sin(p*9)*.55*(1-e)-0.12;
-  c.save();c.beginPath();c.rect(0,0,W,sy+sh*.5);c.clip();if(p<1)envelope(c,x,y,.85,rot);c.restore();
+  c.save();c.beginPath();c.rect(0,0,W,sy+sh*.5);c.clip();if(p<1){for(let j=0;j<cutsceneLetterCount;j++){const offset=(j-(cutsceneLetterCount-1)/2);envelope(c,x+offset*24*(1-e*.65),y+Math.abs(offset)*6,.60,rot+offset*.03);}}c.restore();
   c.restore();
   return{p};
 }
@@ -650,9 +650,9 @@ function drawSideOwlFleet(c,baseX,baseY,s,flap,rot,dir,W){
   const groups=cutsceneLetterGroups,spacing=Math.min(W*.18,150);
   groups.forEach((bundle,i)=>owlSide(c,baseX+(i-(groups.length-1)/2)*spacing,baseY+Math.abs(i-(groups.length-1)/2)*10,s,flap,bundle,rot,dir));
 }
-function drawFrontOwlFleet(c,baseX,baseY,s,wing,hoot,W){
+function drawFrontOwlFleet(c,baseX,baseY,s,wing,hoot,W,carrying=true){
   const groups=cutsceneLetterGroups,spacing=Math.min(W*.15,132);
-  groups.forEach((bundle,i)=>drawOwlFront(c,baseX+(i-(groups.length-1)/2)*spacing,baseY+Math.abs(i-(groups.length-1)/2)*5,s,wing,bundle,hoot));
+  groups.forEach((bundle,i)=>drawOwlFront(c,baseX+(i-(groups.length-1)/2)*spacing,baseY+Math.abs(i-(groups.length-1)/2)*5,s,wing,carrying?bundle:false,hoot));
 }
 
 const SHOT_T=[0,4,8.5,12.5,16.5,21,25,28.5,32];
@@ -699,7 +699,7 @@ function drawCutscene(now){
     const hg=houseFront(c,W,H,t);
     const land=ease(p/.35),ox=lerp(W*.95,W/2,land),oy=lerp(H*.02,hg.apexY-S*.045,land);
     const hootT=(p-.45)/.4,hoot=hootT>0&&hootT<1?Math.sin(hootT*Math.PI*2)*.12:0;
-    drawFrontOwlFleet(c,ox,oy,S*.0044,p<.35?Math.sin(t*12)*.85:.05,hoot,W);
+    drawFrontOwlFleet(c,ox,oy,S*.0044,p<.35?Math.sin(t*12)*.85:.05,hoot,W,false);
     once("hoot",()=>setTimeout(owlCall,1700));
     if(hootT>0&&hootT<1){for(let i=0;i<3;i++){const r=((hootT*70+i*22)%60);c.strokeStyle=`rgba(255,240,200,${.6-r/110})`;c.lineWidth=2;c.beginPath();c.arc(ox,oy-S*.02,20+r,-1.1,-.3);c.stroke();c.beginPath();c.arc(ox,oy-S*.02,20+r,-2.8,-2.0);c.stroke();}}
     c.restore();}
@@ -711,7 +711,7 @@ function drawCutscene(now){
   // título final
   if(s===7){const a=clamp01((t-SHOT_T[7]-.3)/1.1);c.textAlign="center";c.textBaseline="middle";c.globalAlpha=a;c.font=`bold ${Math.min(40,W*.07)}px Georgia`;c.fillStyle="#f5e6bf";c.shadowColor="#d3aa58";c.shadowBlur=18;c.fillText("SEUS PAIS NÃO ESTÃO EM CASA",W/2,H*.46);c.shadowBlur=0;c.font=`${Math.min(18,W*.035)}px Georgia`;c.fillStyle="#d4c6a2";c.fillText("Mas uma carta chegou para você...",W/2,H*.56);c.globalAlpha=1;}
   const owlWord=cutsceneLetterCount===1?"coruja":"corujas",cardWord=cutsceneLetterCount===1?"a carta":"as cartas";
-  if(s===2)cutCaption.textContent=`${owlWord[0].toUpperCase()+owlWord.slice(1)} cortam o céu levando ${cardWord}...`;
+  if(s===2)cutCaption.textContent=cutsceneLetterCount===1?"Uma coruja corta o céu carregando uma carta...":"As corujas cortam o céu levando as cartas...";
   else if(s===4)cutCaption.textContent=cutsceneLetterCount===1?"A carta cai, procurando a caixa de correio.":"As cartas caem, procurando a caixa de correio.";
   else if(s===6)cutCaption.textContent=cutsceneLetterCount===1?"A coruja pousa no telhado e pia.":"As corujas pousam no telhado e piam.";
   else cutCaption.textContent=CAPS[s]||"";
@@ -868,6 +868,7 @@ function drawHagridBike(){
   ctx.fillStyle="#f3d58c";ctx.beginPath();ctx.arc(22,-16,4,0,Math.PI*2);ctx.fill();ctx.fillStyle="#5b3d2a";ctx.fillRect(26,-24,7,2);
   ctx.fillStyle="#55372b";ctx.fillRect(-2,-12,18,12);ctx.fillStyle="#8b5740";ctx.fillRect(0,-10,14,8);ctx.fillStyle="#252124";ctx.fillRect(1,-13,13,3);
   ctx.fillStyle="#17191d";ctx.beginPath();ctx.arc(7,1,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7bdc0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(7,1,3,0,Math.PI*2);ctx.stroke();
+  if(trunkLoaded){ctx.fillStyle="#4f321d";ctx.fillRect(-16,-27,20,11);ctx.fillStyle="#98633c";ctx.fillRect(-14,-25,16,7);ctx.fillStyle="#e3c77a";ctx.fillRect(-7,-25,3,7);}
   ctx.fillStyle="#ffe4a0";ctx.font="bold 6px Georgia";ctx.textAlign="center";ctx.lineWidth=2;ctx.strokeStyle="#12100f";ctx.strokeText("MOTO DO HAGRID",0,20);ctx.fillText("MOTO DO HAGRID",0,20);
   if(missionStage==="carry-to-bike"){ctx.fillStyle="#fff0bd";ctx.font="bold 8px Georgia";ctx.strokeStyle="#17120f";ctx.lineWidth=2;ctx.strokeText("LEVE A MALA ATÉ AQUI",0,-32);ctx.fillText("LEVE A MALA ATÉ AQUI",0,-32);}
   ctx.restore();
