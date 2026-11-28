@@ -277,8 +277,7 @@ function drawItem(f){
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){drawFloor(floor[y][x],x,y);}
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(solid[y][x]&&!furn.some(f=>x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1))drawWall(x,y);}
 furn.forEach(drawItem);
-// caminho de pedra na entrada: sem tapete nem obstáculo no meio da porta
-m.fillStyle="#9b927d";m.fillRect(21*T,31*T,3*T,T);m.fillStyle="#c4baa1";m.fillRect(21*T,31*T,3*T,2);
+// Piso liso no vão da porta da frente; sem degrau desenhado sobre a passagem.
 for(const [x,y] of [[1,6],[1,20],[1,34],[36,8],[36,16],[28,36],[14,38],[6,40]]){m.fillStyle="#5a3a1a";m.fillRect(x*T+5,y*T+9,6,6);m.fillStyle="#2b8a3a";m.beginPath();m.arc(x*T+8,y*T+7,8,0,7);m.fill();m.fillStyle="#46b85a";m.fillRect(x*T+4,y*T+3,4,3);}
 
 // ================= PORTAS =================
@@ -322,8 +321,6 @@ const trunkX=9*T,trunkY=29*T;let trunkAt={x:trunkX,y:trunkY},trunkLoaded=false;c
 const trunkBtn=document.getElementById("trunkBtn"),spellPanel=document.getElementById("spellPanel"),spellStatus=document.getElementById("spellStatus"),questSpeech=document.getElementById("questSpeech");
 function setQuestSpeech(text,ms=4300){questSpeech.textContent=text;questSpeech.classList.add("on");clearTimeout(questSpeechTimer);questSpeechTimer=setTimeout(()=>questSpeech.classList.remove("on"),ms);}
 function blocked(px,py){
-  // Porta da frente trancada durante a busca pelos pais.
-  if(missionStage==="search"&&px>=21*T&&px<24*T&&py>=31*T)return true;
   for(const [dx,dy] of [[-HW,-5],[HW,-5],[-HW,0],[HW,0]]){
     const cx=Math.floor((px+dx)/T),cy=Math.floor((py+dy)/T);
     if(cx<0||cy<0||cx>=N||cy>=N||solid[cy][cx])return true;}
