@@ -216,11 +216,11 @@ function drawDoors(dt){
 
 // ================= PERSONAGENS =================
 const MODE=new URLSearchParams(location.search).get("mode")==="coop"?"coop":"solo";
-const CHARS={misael:"Misael",tiago:"Tiago",isaque:"Isaque",gilian:"Gilian",pedro:"Pedro",miguel:"Miguel"};
+const CHARS={misael:"Misael",tiago:"Tiago",isaque:"Isaque",gilian:"Gilian",pedro:"Pedro",miguel:"Miguel",amigo:"Amigo"};
 const sheets={};
 for(const k of Object.keys(CHARS)){const i=new Image();i.src="assets/sprites/"+k+".png";sheets[k]=i;}
 const ROW={down:0,left:1,right:2,up:3};
-const SPAWNS=[[8,29],[10,29],[6,29],[9,27],[7,27],[10,31]];
+const SPAWNS=[[8,29],[10,29],[6,29],[9,27],[7,27],[10,31],[10,25]];
 const players={};          // id -> jogador
 let myId="me",net=null;    // net: {role,peer,conns,conn,code}
 function newPlayer(id,char,slot){const sp=SPAWNS[slot%SPAWNS.length];return{id,char,x:sp[0]*T,y:sp[1]*T,tx:sp[0]*T,ty:sp[1]*T,dir:"down",moving:false,t:0};}
