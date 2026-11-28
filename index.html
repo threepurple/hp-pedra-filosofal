@@ -244,12 +244,16 @@ function openMenu(){
   show("menu");initClouds();cancelAnimationFrame(raf);drawClouds();
 }
 document.getElementById("playBtn").onclick=()=>{
-  const s=document.getElementById("soon");s.textContent=LANGS[currentLang].soon;s.style.opacity=1;
+  location.href="casa.html";
 };
 document.getElementById("changeLang").onclick=()=>{cancelAnimationFrame(raf);buildLang();show("lang");};
 addEventListener("resize",()=>{if(document.getElementById("menu").classList.contains("active"))initClouds();});
 
-runLoading();
+if(location.hash==="#menu"){
+  // volta da casa: pula carregamento e idioma
+  openMenu();
+  addEventListener("pointerdown",()=>playMusic(),{once:true});
+}else runLoading();
 </script>
 </body>
 </html>
