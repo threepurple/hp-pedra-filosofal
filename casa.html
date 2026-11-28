@@ -311,6 +311,7 @@ const roomEl=document.getElementById("room");
 const MISSAO=[["Quarto da mãe e do pai","Quarto da mãe e do pai"],["Cozinha","Cozinha"],["Sala","Sala"],["Oficina","Oficina"]];
 const visited=new Set();const missionEl=document.getElementById("mission");let missionStage="search"; // search -> letter -> done
 let cutActive=false,cutStarted=0,cutCtx=null,cutCanvas=document.getElementById("cutCanvas"),cutCaption=document.getElementById("cutCaption");
+let arrivalActive=false,arrivalStarted=0;
 let cutRAF=0,windCtx=null,windGain=null,windSource=null,windFilter=null;
 const letterBtn=document.getElementById("letterBtn");
 function playWind(){
@@ -339,9 +340,9 @@ function finishCutscene(){
   missionStage="letter";visited.clear();
   missionEl.innerHTML="<b>📋 Missão</b>Vá até a porta da frente e pegue a carta misteriosa.";
 }
-document.getElementById("skipCut").onclick=finishCutscene;
+document.getElementById("skipCut").onclick=()=>arrivalActive?finishArrivalScene():finishCutscene();
 function updateMission(){
-  if(!started||!players[myId]||cutActive)return;
+  if(!started||!players[myId]||cutActive||arrivalActive)return;
   if(missionStage==="search"){
     const r=roomName();if(MISSAO.some(m=>m[0]===r))visited.add(r);
     const all=MISSAO.every(m=>visited.has(m[0]));
@@ -359,8 +360,9 @@ function updateMission(){
 }
 setInterval(updateMission,250);
 if(new URLSearchParams(location.search).get("cut")==="1")setTimeout(()=>{started=true;startCutscene();},400);
+if(new URLSearchParams(location.search).get("arrival")==="1")setTimeout(()=>{started=true;startArrivalScene();},500);
 const letterOverlay=document.getElementById("letterOverlay");
-function closeLetter(){letterOverlay.classList.remove("on");Object.keys(keys).forEach(k=>keys[k]=false);}
+function closeLetter(){if(!letterOverlay.classList.contains("on"))return;letterOverlay.classList.remove("on");Object.keys(keys).forEach(k=>keys[k]=false);startArrivalScene();}
 document.getElementById("closeLetter").addEventListener("click",closeLetter);
 letterOverlay.addEventListener("click",e=>{if(e.target===letterOverlay)closeLetter();});
 function takeLetter(){if(missionStage!=="letter")return;missionStage="done";letterBtn.classList.remove("on");missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Carta de Hogwarts recebida!</span>";letterOverlay.classList.add("on");document.getElementById("closeLetter").focus({preventScroll:true});document.getElementById("letterPaper").scrollTop=0;}
@@ -587,6 +589,126 @@ function drawCutscene(now){
   cutRAF=requestAnimationFrame(drawCutscene);
 }
 
+
+// ---- Cena seguinte: Hagrid chega para buscar o aluno ----
+function startArrivalScene(){
+  if(arrivalActive)return;
+  arrivalActive=true;arrivalStarted=performance.now();sfxDone={};
+  cutCaption.textContent="";document.getElementById("cutscene").classList.add("on");
+  document.getElementById("skipCut").textContent="Pular cena";
+  playWind();cancelAnimationFrame(cutRAF);cutRAF=requestAnimationFrame(drawArrivalScene);
+}
+function finishArrivalScene(){
+  if(!arrivalActive)return;
+  arrivalActive=false;cancelAnimationFrame(cutRAF);document.getElementById("cutscene").classList.remove("on");cutCaption.textContent="";stopWind();
+  missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>";
+}
+function drawArrivalRoom(c,W,H,t){
+  const wall=c.createLinearGradient(0,0,0,H*.72);wall.addColorStop(0,"#252b35");wall.addColorStop(.72,"#4b3a30");wall.addColorStop(1,"#211b1a");c.fillStyle=wall;c.fillRect(0,0,W,H);
+  // Interior escurecido e rodapé
+  c.fillStyle="rgba(8,12,20,.34)";c.fillRect(0,0,W,H*.66);
+  c.fillStyle="#30241e";c.fillRect(0,H*.68,W,H*.32);
+  c.fillStyle="#75583c";c.fillRect(0,H*.665,W,H*.022);
+  c.strokeStyle="rgba(210,173,121,.12)";c.lineWidth=2;
+  for(let i=0;i<9;i++){let yy=H*.7+i*i*H*.004;c.beginPath();c.moveTo(0,yy);c.lineTo(W,yy);c.stroke();}
+  for(let i=-2;i<8;i++){let x=i*W*.19+(t*9%90);c.beginPath();c.moveTo(W*.52+(x-W*.52)*.15,H*.68);c.lineTo(x,H);c.stroke();}
+  // Porta e batente
+  const dw=Math.min(W*.34,H*.63),dh=Math.min(H*.65,W*.55),dx=(W-dw)/2,dy=H*.08;
+  c.fillStyle="#100f13";c.fillRect(dx-dw*.09,dy-dh*.035,dw*1.18,dh*1.12);
+  c.fillStyle="#725039";c.fillRect(dx-dw*.055,dy-dh*.02,dw*1.11,dh*1.06);
+  c.fillStyle="#211a19";c.fillRect(dx,dy,dw,dh);
+  return{dx,dy,dw,dh};
+}
+function drawArrivalFog(c,W,H,t,door){
+  const progress=clamp01((t-2.15)/5.25);
+  if(progress<=0)return;
+  c.save();c.globalCompositeOperation="screen";
+  for(let i=0;i<32;i++){
+    const seed=i*17.31,phase=t*(.45+(i%5)*.1)+seed;
+    const along=(progress*1.25+(i%8)/10)%1.25;
+    const x=door.dx+door.dw*(.1+((i*37)%80)/100)+Math.sin(phase)*W*(.018+along*.018);
+    const y=door.dy+door.dh*(.82-along*.64)+Math.cos(phase*.83)*H*.035;
+    const r=(W*.025+along*W*.16)*(1+(i%4)*.13);
+    const alpha=(.025+Math.sin(phase*1.7)**2*.055)*(1-progress*.22);
+    const g=c.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,`rgba(43,47,68,${alpha*1.8})`);g.addColorStop(.55,`rgba(24,28,49,${alpha})`);g.addColorStop(1,"rgba(6,8,18,0)");
+    c.fillStyle=g;c.beginPath();c.ellipse(x,y,r,r*.54,Math.sin(phase)*.28,0,Math.PI*2);c.fill();
+  }
+  // faixa de névoa rasteira saindo pela abertura
+  const low=Math.min(H*.28,H*(.045+progress*.13));
+  const g=c.createLinearGradient(0,H*.66,0,H*.66-low);g.addColorStop(0,"rgba(11,13,24,.58)");g.addColorStop(.55,"rgba(15,18,32,.22)");g.addColorStop(1,"rgba(12,15,28,0)");
+  c.fillStyle=g;c.fillRect(0,H*.48,W,H*.5);
+  c.restore();
+}
+function drawArrivalDoor(c,W,H,t,d){
+  const {dx,dy,dw,dh}=d;
+  const shake=t<3.15?Math.sin(t*29)*Math.max(0,1-t/3.6)*7:0;
+  const breakP=ease((t-6.5)/.8);
+  // Batente quebrado
+  if(t>7.05){c.fillStyle="#5a382a";c.fillRect(dx-dw*.08,dy,dw*.065,dh);c.fillRect(dx+dw*1.015,dy,dw*.065,dh*.7);}
+  c.save();c.translate(dx+shake,dy+Math.sin(t*25)*Math.max(0,1-t/3.3)*3);
+  const swing=t>6.65?ease((t-6.65)/.55)*-1.18:0;
+  c.translate(0,dh);c.rotate(swing);c.translate(0,-dh);
+  const wood=c.createLinearGradient(0,0,dw,0);wood.addColorStop(0,"#4c3024");wood.addColorStop(.48,"#805638");wood.addColorStop(1,"#4d3025");
+  c.fillStyle=wood;c.fillRect(0,0,dw,dh);
+  c.strokeStyle="#bd9060";c.lineWidth=Math.max(2,W*.003);c.strokeRect(dw*.06,dh*.05,dw*.88,dh*.9);
+  c.strokeStyle="#39271f";c.lineWidth=Math.max(2,W*.002);c.strokeRect(dw*.14,dh*.11,dw*.72,dh*.34);c.strokeRect(dw*.14,dh*.53,dw*.72,dh*.34);
+  c.fillStyle="#b99756";c.beginPath();c.arc(dw*.84,dh*.52,Math.max(4,W*.008),0,Math.PI*2);c.fill();
+  // rachaduras quando a porta se rompe
+  if(t>6.3&&t<7.3){const q=clamp01((t-6.3)/.8);c.strokeStyle=`rgba(20,12,9,${.25+q*.75})`;c.lineWidth=Math.max(2,W*.004);c.beginPath();c.moveTo(dw*.48,dh*.48);c.lineTo(dw*(.44+q*.12),dh*(.33+q*.14));c.lineTo(dw*(.36+q*.16),dh*(.23+q*.2));c.moveTo(dw*.48,dh*.48);c.lineTo(dw*(.58-q*.12),dh*(.6-q*.12));c.stroke();}
+  c.restore();
+  // Estilhaços projetados para dentro
+  if(t>6.75&&t<9.2){
+    for(let i=0;i<15;i++){const seed=i*23.7,age=t-6.75;const x=dx+dw*(.12+((i*43)%77)/100)+Math.sin(seed)*age*W*.07;const y=dy+dh*(.48+Math.cos(seed)*.24)+age*age*H*.12;const a=seed+age*5;
+      c.save();c.translate(x,y);c.rotate(a);c.fillStyle=i%2?"#805638":"#4d3025";c.fillRect(-dw*.018,-dh*.012,dw*(.035+(i%3)*.01),dh*.025);c.restore();}
+  }
+  // Clarão forte no instante em que a porta cede
+  const flash=Math.max(0,1-Math.abs(t-7.22)/.62);
+  if(flash>0){const g=c.createRadialGradient(W/2,H*.45,0,W/2,H*.45,Math.max(W,H)*.8);g.addColorStop(0,`rgba(255,255,247,${flash*.98})`);g.addColorStop(.35,`rgba(213,226,255,${flash*.64})`);g.addColorStop(1,"rgba(190,206,255,0)");c.fillStyle=g;c.fillRect(0,0,W,H);}
+}
+function drawHagrid(c,W,H,t,d){
+  if(t<8.45)return;
+  const show=ease((t-8.45)/1.05),step=Math.sin(t*5)*Math.max(0,1-(t-8.45)/2)*W*.009;
+  const x=W*.5+step,y=d.dy+d.dh*.98,scale=Math.min(W*.72/d.dw,1.55)*show;
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  // sombra e casaco enorme
+  c.fillStyle="rgba(0,0,0,.55)";c.beginPath();c.ellipse(0,0,d.dw*.22,d.dh*.05,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#30271f";c.beginPath();c.moveTo(-d.dw*.34,0);c.lineTo(-d.dw*.29,-d.dh*.43);c.quadraticCurveTo(-d.dw*.26,-d.dh*.62,0,-d.dh*.59);c.quadraticCurveTo(d.dw*.27,-d.dh*.61,d.dw*.3,-d.dh*.4);c.lineTo(d.dw*.37,0);c.closePath();c.fill();
+  c.fillStyle="#5a4331";c.beginPath();c.moveTo(-d.dw*.15,-d.dh*.5);c.lineTo(0,-d.dh*.18);c.lineTo(d.dw*.14,-d.dh*.5);c.lineTo(d.dw*.09,-d.dh*.08);c.lineTo(-d.dw*.1,-d.dh*.08);c.closePath();c.fill();
+  // pescoço, rosto e cabelo abundante
+  c.fillStyle="#c28a66";c.beginPath();c.ellipse(0,-d.dh*.67,d.dw*.14,d.dh*.13,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#392b23";c.beginPath();c.ellipse(0,-d.dh*.69,d.dw*.21,d.dh*.2,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#c58e6c";c.beginPath();c.ellipse(0,-d.dh*.67,d.dw*.13,d.dh*.125,0,0,Math.PI*2);c.fill();
+  c.fillStyle="#33261e";c.beginPath();c.moveTo(-d.dw*.14,-d.dh*.68);c.quadraticCurveTo(-d.dw*.12,-d.dh*.58,0,-d.dh*.56);c.quadraticCurveTo(d.dw*.14,-d.dh*.6,d.dw*.14,-d.dh*.69);c.lineTo(d.dw*.08,-d.dh*.66);c.lineTo(0,-d.dh*.68);c.lineTo(-d.dw*.07,-d.dh*.65);c.closePath();c.fill();
+  // barba ondulada em mechas
+  for(let i=0;i<9;i++){const bx=(i-4)*d.dw*.026,by=-d.dh*(.65+((i%3)*.018));c.fillStyle=i%2?"#38291f":"#463329";c.beginPath();c.ellipse(bx,by,d.dw*.035,d.dh*.075,0,0,Math.PI*2);c.fill();}
+  // bigode, sobrancelhas e nariz
+  c.fillStyle="#3b2a20";c.beginPath();c.ellipse(-d.dw*.045,-d.dh*.69,d.dw*.048,d.dh*.018,-.2,0,Math.PI*2);c.ellipse(d.dw*.045,-d.dh*.69,d.dw*.048,d.dh*.018,.2,0,Math.PI*2);c.fill();
+  c.fillStyle="#201a17";c.fillRect(-d.dw*.07,-d.dh*.72,d.dw*.035,d.dh*.012);c.fillRect(d.dw*.035,-d.dh*.72,d.dw*.035,d.dh*.012);
+  // faixa de couro e bolsos
+  c.fillStyle="#9a7041";c.fillRect(-d.dw*.27,-d.dh*.33,d.dw*.54,d.dh*.045);c.fillStyle="#d2b568";c.fillRect(-d.dw*.025,-d.dh*.335,d.dw*.05,d.dh*.055);
+  c.restore();
+}
+function drawArrivalScene(now){
+  if(!arrivalActive)return;
+  const dpr=devicePixelRatio||1,W=innerWidth,H=innerHeight;cutCanvas.width=W*dpr;cutCanvas.height=H*dpr;
+  const c=cutCanvas.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);const t=(now-arrivalStarted)/1000;
+  c.clearRect(0,0,W,H);
+  const room=drawArrivalRoom(c,W,H,t);
+  drawArrivalDoor(c,W,H,t,room);drawArrivalFog(c,W,H,t,room);drawHagrid(c,W,H,t,room);
+  // vinheta cinematográfica
+  const vg=c.createRadialGradient(W/2,H*.48,Math.min(W,H)*.15,W/2,H*.48,Math.max(W,H)*.73);vg.addColorStop(.48,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.62)");c.fillStyle=vg;c.fillRect(0,0,W,H);
+  const bar=Math.min(H*.085,58);c.fillStyle="#000";c.fillRect(0,0,W,bar);c.fillRect(0,H-bar,W,bar);
+  if(t<2.5)cutCaption.textContent="A porta da frente começou a tremer...";
+  else if(t<6.5)cutCaption.textContent="Uma neblina escura se esgueirou para dentro da casa.";
+  else if(t<8.4)cutCaption.textContent="A porta se rompeu num clarão!";
+  else if(t<11.2)cutCaption.textContent="Uma figura enorme surgiu na entrada...";
+  else cutCaption.textContent="Hagrid: Vim buscar você. Está na hora de ir para Hogwarts!";
+  if(t>0.9&&t<3.1)once("arrival_knock",()=>noiseBurst(.48,90,48,.85));
+  if(t>6.9&&t<8.2)once("arrival_burst",()=>noiseBurst(.8,160,42,1.1));
+  if(t>=18){finishArrivalScene();return;}
+  cutRAF=requestAnimationFrame(drawArrivalScene);
+}
+
 function drawPlayer(q,now){
   const img=sheets[q.char];if(!img||!img.complete||!img.naturalWidth)return;
   const frame=q.moving?[1,0,2,0][Math.floor(q.t)%4]:0,SH=26;
@@ -763,6 +885,7 @@ const KM={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"u
 addEventListener("keydown",e=>{
   if(e.target&&e.target.tagName==="INPUT")return;
   if(letterOverlay.classList.contains("on")){if(e.key==="Escape")closeLetter();return;}
+  if(arrivalActive){if(e.key==="Escape")finishArrivalScene();return;}
   if(!KM[e.key])return;
   if(inputMode!=="keyboard"){setMode("keyboard");joy.x=0;joy.y=0;knob.style.transform="";}
   keys[KM[e.key]]=true;e.preventDefault();
