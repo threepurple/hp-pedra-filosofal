@@ -348,6 +348,9 @@ function update(dt){
     trunkAt.x+=(tx-trunkAt.x)*k;trunkAt.y+=(ty-trunkAt.y)*k;
   }
   if(hagrid.active&&hagridFollow&&missionStage!=="spell"&&missionStage!=="wingardium"){
+    const nearFrontExit=P.y>30*T&&P.x>20*T&&P.x<25*T;
+    if(nearFrontExit){hagrid.x+=(26*T-hagrid.x)*Math.min(1,dt*5);hagrid.y+=(32*T-hagrid.y)*Math.min(1,dt*5);hagrid.t=0;}
+    else {
     const dx=P.x-hagrid.x,dy=P.y-hagrid.y,dist=Math.hypot(dx,dy),want=39;
     if(dist>want){const step=Math.min(dist-want,30*dt),mx=dx/dist*step,my=dy/dist*step;
       if(!blocked(hagrid.x+mx,hagrid.y))hagrid.x+=mx;
@@ -355,6 +358,7 @@ function update(dt){
       if(dist>260){hagrid.x=P.x-dx/dist*want;hagrid.y=P.y-dy/dist*want;}
       hagrid.t+=dt*5;
     }else hagrid.t=0;
+    }
   }
   // jogadores remotos: suaviza até a posição recebida
   for(const id in players){if(id===myId)continue;const q=players[id];
@@ -474,7 +478,9 @@ function finishLevioso(){
 function finishWingardium(){
   if(missionStage!=="wingardium")return;
   spellPanel.classList.remove("on");missionStage="carry-to-bike";
-  trunkAt={x:trunkX,y:trunkY};trunkLoaded=false;hagridFollow=true;
+  trunkAt={x:trunkX,y:trunkY};trunkLoaded=false;hagridFollow=false;
+  // Hagrid waits beside his motorcycle instead of standing in the doorway or path out.
+  hagrid.x=bikeX+54;hagrid.y=bikeY+8;hagrid.t=0;
   setQuestSpeech("Hagrid: Muito bem! Agora conduza a mala até minha moto!",6000);
 }
 castSpellBtn.addEventListener("click",()=>missionStage==="spell"?finishLevioso():finishWingardium());
