@@ -77,6 +77,7 @@ body.touch.portrait #rotate{display:flex}
 #spellPanel{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(3,5,12,.9);overflow-y:auto;touch-action:pan-y}
 #spellPanel.on{display:flex}
 #spellCard{width:min(760px,100%);max-height:96dvh;overflow:auto;background:linear-gradient(150deg,#ede0c3,#d5c197);border:4px double #6d542b;border-radius:12px;padding:clamp(15px,3vw,28px);color:#251d15;box-shadow:0 14px 60px #000;font-family:Georgia,serif}
+#spellCard *{touch-action:auto}
 #spellCard h2{text-align:center;color:#342714;margin:2px 0 12px;font-size:clamp(22px,4vw,32px)}
 #spellCard p{line-height:1.45;margin:8px 0;font-size:clamp(14px,2.3vw,17px)}
 #spellQuote{text-align:center!important;font-size:clamp(19px,3.7vw,26px)!important;font-weight:bold;color:#31576d}
@@ -86,7 +87,7 @@ body.touch.portrait #rotate{display:flex}
 #spellStatus{text-align:center;min-height:24px;color:#304c28;font-weight:bold}
 #drawArea{display:none;margin-top:12px}
 #drawArea.on{display:block}
-#spellCanvas{display:block;width:100%;height:clamp(170px,34vh,280px);border:2px solid #715d3c;border-radius:10px;background:radial-gradient(ellipse at 50% 30%,#243349,#101521 75%);touch-action:none}
+#spellCanvas{position:static;inset:auto;display:block;width:100%;height:clamp(170px,34vh,280px);border:2px solid #715d3c;border-radius:10px;background:radial-gradient(ellipse at 50% 30%,#243349,#101521 75%);touch-action:none}
 .drawTools{display:flex;gap:10px;justify-content:center;margin:10px 0 2px}
 #spellHelp{text-align:center;color:#5b4d35;font-size:13px!important}
 @media(max-height:520px){#spellPanel{padding:5px}#spellCard{max-height:99dvh;padding:10px 16px}#spellCard p{margin:5px 0}#spellCanvas{height:30vh}}
@@ -448,7 +449,7 @@ trunkBtn.addEventListener("click",()=>{
 const micBtn=document.getElementById("micSpell"),drawArea=document.getElementById("drawArea"),spellCanvas=document.getElementById("spellCanvas"),spellCtx=spellCanvas.getContext("2d");
 let recognition=null,spellDrawing=false,spellPoints=[];
 function finishLevioso(method){
-  if(magicComplete)return;magicComplete=true;missionStage="complete";hagridFollow=false;spellPanel.classList.remove("on");
+  if(magicComplete)return;try{if(recognition)recognition.stop();}catch(e){}magicComplete=true;missionStage="complete";hagridFollow=false;spellPanel.classList.remove("on");
   spellStatus.textContent="Feitiço lançado!";setQuestSpeech(method==="voice"?"Hagrid: Isso! A mala flutuou! Muito bem!":"Hagrid: Muito bem! A mala flutuou!",6500);
 }
 function normSpeech(t){return (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").trim();}
@@ -467,7 +468,7 @@ function startMicSpell(){
   }catch(e){micBtn.disabled=false;spellStatus.textContent="Não foi possível abrir o microfone neste navegador. Use o desenho.";drawArea.classList.add("on");resizeSpellCanvas();}
 }
 micBtn.addEventListener("click",startMicSpell);
-document.getElementById("showDraw").addEventListener("click",()=>{drawArea.classList.add("on");spellStatus.textContent="Desenhe o gesto no quadro e toque em Lançar feitiço.";resizeSpellCanvas();});
+document.getElementById("showDraw").addEventListener("click",()=>{try{if(recognition)recognition.stop();}catch(e){}drawArea.classList.add("on");spellStatus.textContent="Desenhe o gesto no quadro e toque em Lançar feitiço.";resizeSpellCanvas();});
 function resizeSpellCanvas(){
   const r=spellCanvas.getBoundingClientRect();if(!r.width||!r.height)return;
   const dpr=window.devicePixelRatio||1;spellCanvas.width=Math.round(r.width*dpr);spellCanvas.height=Math.round(r.height*dpr);spellCtx.setTransform(dpr,0,0,dpr,0,0);drawSpellGuide();
@@ -485,9 +486,9 @@ document.getElementById("clearSpell").addEventListener("click",()=>{spellPoints=
 document.getElementById("castSpell").addEventListener("click",()=>{
   if(spellPoints.length<16){spellStatus.textContent="Faça um traço maior, como o caminho pontilhado.";return;}
   const xs=spellPoints.map(p=>p.x),ys=spellPoints.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-  let length=0,turns=0,lastDir=0,prevD=0;
-  for(let i=1;i<spellPoints.length;i++){const a=spellPoints[i-1],b=spellPoints[i],dx=b.x-a.x,dy=b.y-a.y;length+=Math.hypot(dx,dy);const dir=Math.atan2(dy,dx);if(i>2){let delta=dir-prevD;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;if(Math.abs(delta)>.33)turns++;}prevD=dir;}
-  const start=spellPoints[0],end=spellPoints[spellPoints.length-1],ok=(maxX-minX)>.42&&(maxY-minY)>.24&&length>.65&&turns>=2&&end.x>start.x+.12&&end.y<start.y+.4;
+  let length=0,turns=0,totalTurn=0,lastDir=0,prevD=0;
+  for(let i=1;i<spellPoints.length;i++){const a=spellPoints[i-1],b=spellPoints[i],dx=b.x-a.x,dy=b.y-a.y;length+=Math.hypot(dx,dy);const dir=Math.atan2(dy,dx);if(i>2){let delta=dir-prevD;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;if(Math.abs(delta)>.12)turns++;totalTurn+=Math.min(Math.abs(delta),1);}prevD=dir;}
+  const start=spellPoints[0],end=spellPoints[spellPoints.length-1],ok=(maxX-minX)>.42&&(maxY-minY)>.24&&length>.65&&totalTurn>.6&&end.x>start.x+.12&&end.y<start.y+.4;
   if(ok)finishLevioso("draw");else spellStatus.textContent="Quase! Tente seguir o arco pontilhado e finalize com um movimento para a direita.";
 });
 window.addEventListener("resize",()=>{if(drawArea.classList.contains("on"))resizeSpellCanvas();});
