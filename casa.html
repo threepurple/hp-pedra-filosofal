@@ -1413,8 +1413,8 @@ function draw(now){
   cv.width=innerWidth;cv.height=innerHeight;ctx.imageSmoothingEnabled=false;
   ctx.fillStyle="#05060c";ctx.fillRect(0,0,cv.width,cv.height);
   const P=players[myId];if(!started||!P)return;
-  if(story.active){drawStory(now);roomEl.textContent="Cutscene";return;}
-  if(skyRide.active){updateSky(now);drawSkyScene(now);roomEl.textContent="Acima das nuvens";return;}
+  if(story.active){lumosButton.classList.remove("on");drawStory(now);roomEl.textContent="Cutscene";return;}
+  if(skyRide.active){lumosButton.classList.remove("on");updateSky(now);drawSkyScene(now);roomEl.textContent="Acima das nuvens";return;}
   const z=ZOOM*Math.max(1,Math.min(cv.width,cv.height)/420);
   let cx=cv.width/2-P.x*z,cy=cv.height/2-(P.y-10)*z;
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
