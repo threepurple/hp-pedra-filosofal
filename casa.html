@@ -743,7 +743,7 @@ function storyDrawHands(c,w,h,blue){
     const affirmative=/^(sim|claro|concordo|com certeza|isso mesmo)\b/i.test(beat.text);
     const pose=beat.pose||(beat.speaker==="Misael"?(affirmative?"agree":"talk"):"listen"),img=storyGestureHands[pose]||storyGestureHands.listen;
     if(img.complete&&img.naturalWidth){
-      const scale=Math.min(w*.98/img.naturalWidth,h*.86/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+      const scale=Math.min(w*.92/img.naturalWidth,h*.48/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
       const bob=pose==="talk"?Math.sin(now/150)*2:0;
       c.save();c.imageSmoothingEnabled=false;c.drawImage(img,(w-dw)/2,h-dh+bob,dw,dh);c.restore();return;
     }
