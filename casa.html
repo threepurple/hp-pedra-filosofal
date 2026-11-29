@@ -498,7 +498,7 @@ function updateMission(){
   }else if(missionStage==="loaded"){
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
     missionEl.innerHTML="<b>📋 Missão</b><span class='ok'>✔ Mala colocada na moto de Hagrid!</span>";
-    if(!skyRide.pending&&!skyRide.active){skyRide.pending=true;setTimeout(startSkyRide,2600);}
+    if(!skyRide.pending&&!skyRide.active){skyRide.pending=true;setTimeout(()=>{if(skyRide.pending&&missionStage==="loaded")startSkyRide();},2600);}
   }else{
     letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
     missionEl.innerHTML=missionStage==="arrived"?"<b>📋 Missão</b><span class='ok'>✔ Hagrid chegou para levar você a Hogwarts!</span>":missionStage==="complete-old"?"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>":"<b>📋 Missão</b><span class='ok'>✔ Carta misteriosa encontrada!</span>";
@@ -522,7 +522,7 @@ function skyFire(now){
   if(!skyRide.active||!skyRide.attackReady||!skyRide.attackHeld||now-skyRide.lastShot<390)return;
   skyRide.lastShot=now;const w=innerWidth,h=innerHeight,scale=Math.min(w/760,h/420,1.2),sx=w*.51+14*scale,sy=h*.69-103*scale,tx=skyRide.aim.active?skyRide.aim.x:w*.78,ty=skyRide.aim.active?skyRide.aim.y:h*.44;
   const shot={x:sx,y:sy,tx,ty,born:now,duration:330};skyRide.shots.push(shot);
-  for(const enemy of skyRide.enemies){const ex=enemy.x,ey=enemy.y;if(Math.hypot(ex-tx,ey-ty)<58){enemy.hp=0;skyRide.defeated++;if(skyRide.defeated>=25&&!skyRide.storyStarted){skyRide.storyStarted=true;setTimeout(startHogwartsStory,420);}break;}}
+  for(const enemy of skyRide.enemies){const ex=enemy.x,ey=enemy.y;if(Math.hypot(ex-tx,ey-ty)<58){enemy.hp=0;skyRide.defeated++;if(skyRide.defeated>=25&&!skyRide.storyStarted){skyRide.storyStarted=true;setTimeout(()=>{if(skyRide.active&&skyRide.storyStarted)startHogwartsStory();},420);}break;}}
 }
 skyAttackBtn.addEventListener("pointerdown",e=>{if(!skyRide.active||!skyRide.attackReady)return;e.preventDefault();e.stopPropagation();skyRide.attackHeld=true;skyAttackBtn.classList.add("down");try{skyAttackBtn.setPointerCapture(e.pointerId)}catch(_){};skyFire(performance.now());});
 function skyStopAttack(e){skyRide.attackHeld=false;skyAttackBtn.classList.remove("down");}
@@ -801,6 +801,7 @@ function setDebugSpell(kind){
 }
 function teleportToAdminTarget(target){
   if(!adminUnlocked){adminFeedback.textContent="Resgate o código primeiro.";return;}
+  if(!started||!players[myId]){adminFeedback.textContent="Comece o jogo antes de usar os atalhos.";return;}
   resetStoryView();started=true;hagrid.active=false;hagridFollow=false;trunkLoaded=false;trunkAt={x:trunkX,y:trunkY};magicComplete=false;skyRide.defeated=0;skyRide.storyStarted=false;
   const P=players[myId];if(P){P.dir="down";P.moving=false;}
   if(target==="search"){missionStage="search";visited.clear();moveToPoint(8,29);missionEl.innerHTML="<b>📋 Missão</b>Verifique se seus pais estão em casa.";}
@@ -821,6 +822,7 @@ function teleportToAdminTarget(target){
 }
 function skipCurrentAdminMission(){
   if(!adminUnlocked){adminFeedback.textContent="Resgate o código primeiro.";return;}
+  if(!started||!players[myId]){adminFeedback.textContent="Comece o jogo antes de usar os atalhos.";return;}
   if(cutActive){finishCutscene();}
   else if(arrivalActive){finishArrivalScene();}
   else if(story.active){advanceStory();}
@@ -835,7 +837,7 @@ function skipCurrentAdminMission(){
   else if(missionStage==="sky-ride"){skyRide.defeated=25;skyRide.storyStarted=true;startHogwartsStory();}
   else if(missionStage==="story"){advanceStory();}
   else{adminFeedback.textContent="Você já chegou ao fim das missões disponíveis.";return;}
-  adminFeedback.textContent="Missão atual pulada.";
+  adminFeedback.textContent="Missão atual pulada.";closeAdmin();
 }
 document.getElementById("adminGo").addEventListener("click",()=>teleportToAdminTarget(document.getElementById("adminDestination").value));
 document.getElementById("adminSkip").addEventListener("click",skipCurrentAdminMission);
