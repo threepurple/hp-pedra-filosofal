@@ -57,6 +57,23 @@ body.storymode #room,body.storymode #mission,body.storymode #joy,body.storymode 
 #storyNext{display:block;margin:10px 0 0 auto;padding:11px 22px;border:2px solid #e3cb8d;border-radius:10px;background:linear-gradient(#72572a,#493416);color:#fff4d3;font:bold 16px Georgia,serif;touch-action:manipulation}
 #storyProgress{position:absolute;right:16px;top:13px;color:#c9c1a9;font:12px Georgia,serif}
 #back{position:fixed;top:8px;right:10px;color:#fff;text-decoration:none;background:rgba(0,0,0,.4);border:1px solid #fff6;border-radius:8px;padding:6px 10px;font-size:13px}
+#adminOpen{position:fixed;left:10px;top:8px;z-index:140;padding:7px 11px;border:1px solid #c8b36e;border-radius:9px;background:#101624eF;color:#ffe7a3;font:bold 13px Georgia,serif;box-shadow:0 3px 10px #0008;touch-action:manipulation}
+#adminPanel{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,4,10,.84);touch-action:auto}
+#adminPanel.on{display:flex}
+#adminCard{width:min(440px,96vw);max-height:92dvh;overflow:auto;padding:19px;border:2px solid #bda75f;border-radius:16px;background:linear-gradient(150deg,#1c2638,#0c111c);box-shadow:0 14px 55px #000;color:#f4ead0;font-family:Georgia,serif;touch-action:auto}
+#adminCard h2{color:#ffe08a;font-size:23px;margin-bottom:8px;text-align:center}
+#adminCard p{font-size:14px;line-height:1.4;margin:8px 0}
+#adminCodeRow{display:flex;gap:8px;margin:13px 0}
+#adminCode{min-width:0;flex:1;padding:11px;border:1px solid #a9945d;border-radius:9px;background:#090d14;color:#fff1bb;font:bold 18px monospace;letter-spacing:2px;text-align:center;text-transform:uppercase;touch-action:auto;user-select:text;-webkit-user-select:text}
+#adminPanel button,#adminDestination{padding:10px 13px;border:1px solid #d1b96e;border-radius:9px;background:#47391f;color:#fff0bd;font:bold 14px Georgia,serif;touch-action:manipulation}
+#adminDestination{display:block;width:100%;margin:9px 0;background:#101826;color:#f9edca;font-weight:normal;font-size:15px;touch-action:auto}
+#adminControls{display:none}
+#adminControls.on{display:block}
+#adminFeedback{min-height:20px;color:#ffce96;font-size:13px;text-align:center}
+.adminActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+#adminSkip{background:linear-gradient(#7b4d2c,#492718)}
+@media(max-width:430px){#adminCard{padding:15px}#adminPanel button{font-size:13px;padding:10px 8px}#adminOpen{font-size:12px;padding:7px 9px}}
+
 
 /* Carta de Hogwarts depois que Misael a recolhe */
 #letterOverlay{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:clamp(10px,3vh,28px);background:rgba(1,3,10,.94);backdrop-filter:blur(5px);touch-action:auto;overflow-y:auto}
@@ -115,6 +132,39 @@ body.storymode #room,body.storymode #mission,body.storymode #joy,body.storymode 
 <div id="hud"></div>
 <div id="mission"></div>
 <a id="back" href="index.html#menu">⟵ Menu</a>
+<button id="adminOpen" type="button">🔑 Código</button>
+<div id="adminPanel" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+  <section id="adminCard">
+    <h2 id="adminTitle">Código de resgate</h2>
+    <p>Digite o código para abrir os atalhos de teste.</p>
+    <div id="adminCodeRow"><input id="adminCode" maxlength="12" placeholder="Código" autocomplete="off" autocapitalize="characters"><button id="adminRedeem" type="button">Resgatar</button></div>
+    <div id="adminControls">
+      <p>Modo de teste liberado. Pular avança o objetivo atual; teleporte abre a parte escolhida.</p>
+      <label for="adminDestination">Ir para uma missão ou cutscene:</label>
+      <select id="adminDestination">
+        <option value="search">Início — verificar a casa</option>
+        <option value="owl-cutscene">Cutscene — coruja e carta</option>
+        <option value="letter">Missão — pegar a carta</option>
+        <option value="hagrid-arrival">Cutscene — chegada do Hagrid</option>
+        <option value="trunk">Missão — buscar a mala</option>
+        <option value="levioso">Feitiço — Levioso</option>
+        <option value="wingardium">Feitiço — Wingardium Leviosa</option>
+        <option value="bike">Missão — levar a mala até a moto</option>
+        <option value="sky">Cutscene/batalha — moto no céu</option>
+        <option value="alley">Cutscene — chegada ao Beco Diagonal</option>
+        <option value="ollivander">Cutscene — loja de Olivaras</option>
+        <option value="train">Cutscene — encontro no Expresso de Hogwarts</option>
+        <option value="castle">Cutscene — chegada ao castelo</option>
+        <option value="mcg">Cutscene — regras na entrada do salão</option>
+        <option value="hall">Cutscene — Salão Principal</option>
+        <option value="ravenclaw">Cutscene — mesa da Corvinal</option>
+      </select>
+      <div class="adminActions"><button id="adminSkip" type="button">⏭ Pular missão atual</button><button id="adminGo" type="button">✨ Teleportar</button></div>
+    </div>
+    <p id="adminFeedback" aria-live="polite"></p>
+    <div style="text-align:center"><button id="adminClose" type="button">Fechar</button></div>
+  </section>
+</div>
 <div id="lobby">
   <h2 id="lt">CO-OP</h2>
   <p id="lp"></p>
@@ -721,6 +771,75 @@ function storyDrawBackground(c,w,h,art,now){
 }
 function drawStory(now){if(missionStage==="story"&&story.index<storyBeats.length-1&&now-story.sceneSeed>9500&&!document.hidden)advanceStory();const w=cv.width,h=cv.height;ctx.imageSmoothingEnabled=true;storyDrawBackground(ctx,w,h,storyBeats[story.index].art,now);const fade=Math.max(0,1-(now-story.sceneSeed)/420);if(fade>0){ctx.fillStyle=`rgba(3,7,16,${fade*.65})`;ctx.fillRect(0,0,w,h);}const shade=ctx.createLinearGradient(0,h*.48,0,h);shade.addColorStop(0,"rgba(4,7,15,0)");shade.addColorStop(.64,"rgba(4,7,15,.10)");shade.addColorStop(1,"rgba(4,7,15,.42)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);const vignette=ctx.createRadialGradient(w*.5,h*.45,Math.min(w,h)*.25,w*.5,h*.48,Math.max(w,h)*.78);vignette.addColorStop(.62,"rgba(0,0,0,0)");vignette.addColorStop(1,"rgba(0,0,0,.48)");ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);for(let i=0;i<20;i++){const x=(i*137+now*.006)%w,y=(i*83+Math.sin(now/500+i)*8)%h;ctx.fillStyle=`rgba(255,237,190,${.05+.12*Math.abs(Math.sin(now/700+i))})`;ctx.beginPath();ctx.arc(x,y,1+i%2,0,7);ctx.fill();}}
 function isStoryTest(){return new URLSearchParams(location.search).get("story")==="1";}
+
+// Código de resgate local para testes do próprio protótipo.
+const adminPanel=document.getElementById("adminPanel"),adminCodeInput=document.getElementById("adminCode"),adminFeedback=document.getElementById("adminFeedback"),adminControls=document.getElementById("adminControls");
+let adminUnlocked=false;
+function openAdmin(){adminPanel.classList.add("on");adminFeedback.textContent="";if(adminUnlocked){adminControls.classList.add("on");}else{adminControls.classList.remove("on");setTimeout(()=>adminCodeInput.focus({preventScroll:true}),60);}}
+function closeAdmin(){adminPanel.classList.remove("on");}
+document.getElementById("adminOpen").addEventListener("click",openAdmin);
+document.getElementById("adminClose").addEventListener("click",closeAdmin);
+adminPanel.addEventListener("click",e=>{if(e.target===adminPanel)closeAdmin();});
+function redeemAdminCode(){if(adminCodeInput.value.trim().toUpperCase()==="ADM01"){adminUnlocked=true;adminControls.classList.add("on");adminFeedback.textContent="Código aceito! Atalhos de teste liberados.";adminCodeInput.blur();}else{adminFeedback.textContent="Código inválido.";adminCodeInput.select();}}
+document.getElementById("adminRedeem").addEventListener("click",redeemAdminCode);
+adminCodeInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();redeemAdminCode();}});
+function resetStoryView(){
+  cutActive=false;arrivalActive=false;story.active=false;skyRide.active=false;skyRide.pending=false;skyRide.attackHeld=false;
+  document.getElementById("cutscene").classList.remove("on");document.getElementById("spellPanel").classList.remove("on");document.getElementById("letterOverlay").classList.remove("on");storyBox.classList.remove("on");
+  skyAttackBtn.classList.remove("on","down");skyHint.classList.remove("on");document.getElementById("questSpeech").classList.remove("on");
+  document.body.classList.remove("storymode");cancelAnimationFrame(cutRAF);stopWind();Object.keys(keys).forEach(k=>keys[k]=false);joy.x=0;joy.y=0;
+  letterBtn.classList.remove("on");trunkBtn.classList.remove("on");
+}
+function moveToPoint(tx,ty){const P=players[myId];if(!P)return;P.x=tx*T;P.y=ty*T;P.tx=P.x;P.ty=P.y;P.moving=false;}
+function setDebugSpell(kind){
+  spellPanel.classList.add("on");
+  if(kind==="spell"){
+    missionStage="spell";magicComplete=false;castSpellBtn.textContent="✨ Conjurar Levioso";document.getElementById("spellTitle").textContent="A mala está pesada!";document.getElementById("spellHagrid").textContent="Hagrid tenta puxar a mala, mas ela nem sai do lugar. Ele entrega uma varinha para você:";document.getElementById("spellQuote").textContent="“Diga: Levioso!”";document.getElementById("spellCard").querySelector("p:not(#spellHagrid):not(#spellQuote)").textContent="Aperte o botão para lançar o feitiço.";spellStatus.textContent="Aperte o botão para conjurar Levioso.";
+  }else{
+    missionStage="spell";magicComplete=false;castSpellBtn.textContent="✨ Conjurar Levioso";finishLevioso();spellPanel.classList.add("on");spellStatus.textContent="Aperte para lançar Wingardium Leviosa.";
+  }
+}
+function teleportToAdminTarget(target){
+  if(!adminUnlocked){adminFeedback.textContent="Resgate o código primeiro.";return;}
+  resetStoryView();started=true;hagrid.active=false;hagridFollow=false;trunkLoaded=false;trunkAt={x:trunkX,y:trunkY};magicComplete=false;skyRide.defeated=0;skyRide.storyStarted=false;
+  const P=players[myId];if(P){P.dir="down";P.moving=false;}
+  if(target==="search"){missionStage="search";visited.clear();moveToPoint(8,29);missionEl.innerHTML="<b>📋 Missão</b>Verifique se seus pais estão em casa.";}
+  else if(target==="owl-cutscene"){missionStage="search";moveToPoint(8,29);startCutscene();}
+  else if(target==="letter"){missionStage="letter";visited.clear();moveToPoint(22.5,30.5);missionEl.innerHTML="<b>📋 Missão</b>Vá até a porta da frente e pegue a carta misteriosa.";}
+  else if(target==="hagrid-arrival"){missionStage="done";letterOverlay.classList.remove("on");startArrivalScene();}
+  else if(target==="trunk"){missionStage="trunk-go";moveToPoint(9,29);hagrid.active=true;hagridFollow=true;hagrid.x=players[myId].x+34;hagrid.y=players[myId].y-16;missionEl.innerHTML="<b>📋 Missão</b>Vá ao quarto pegar a mala.";}
+  else if(target==="levioso"||target==="wingardium"){moveToPoint(9,29);hagrid.active=true;hagrid.x=players[myId].x+34;hagrid.y=players[myId].y-16;hagridFollow=false;setDebugSpell(target==="levioso"?"spell":"wingardium");}
+  else if(target==="bike"){moveToPoint(22.5,33.5);magicComplete=true;missionStage="carry-to-bike";trunkAt={x:trunkX,y:trunkY};trunkLoaded=false;hagrid.active=true;hagridFollow=false;hagrid.x=bikeX+50;hagrid.y=bikeY;missionEl.innerHTML="<b>📋 Missão</b>Leve a mala flutuando até a moto de Hagrid.";}
+  else if(target==="sky"){moveToPoint(22.5,33.5);hagrid.active=true;startSkyRide();}
+  else{
+    const storyIndex={alley:0,ollivander:3,train:9,castle:15,mcg:16,hall:17,ravenclaw:18}[target];
+    if(storyIndex===undefined){adminFeedback.textContent="Destino não encontrado.";return;}
+    moveToPoint(22.5,33.5);hagrid.active=true;startHogwartsStory();story.index=storyIndex;storyNext.style.display="block";showStoryBeat();
+  }
+  adminFeedback.textContent="Pronto! Teleportado para: "+document.getElementById("adminDestination").selectedOptions[0].text;
+  closeAdmin();
+}
+function skipCurrentAdminMission(){
+  if(!adminUnlocked){adminFeedback.textContent="Resgate o código primeiro.";return;}
+  if(cutActive){finishCutscene();}
+  else if(arrivalActive){finishArrivalScene();}
+  else if(story.active){advanceStory();}
+  else if(letterOverlay.classList.contains("on")){closeLetter();}
+  else if(missionStage==="search"){visited.clear();MISSAO.forEach(m=>visited.add(m[0]));startCutscene();}
+  else if(missionStage==="letter"){missionStage="done";letterOverlay.classList.remove("on");startArrivalScene();}
+  else if(missionStage==="trunk-go"||missionStage==="trunk"){moveToPoint(9,29);hagrid.active=true;hagridFollow=false;setDebugSpell("spell");}
+  else if(missionStage==="spell"){finishLevioso();spellPanel.classList.add("on");}
+  else if(missionStage==="wingardium"){finishWingardium();}
+  else if(missionStage==="carry-to-bike"){missionStage="loaded";trunkLoaded=true;hagridFollow=false;startSkyRide();}
+  else if(missionStage==="loaded"){startSkyRide();}
+  else if(missionStage==="sky-ride"){skyRide.defeated=25;skyRide.storyStarted=true;startHogwartsStory();}
+  else if(missionStage==="story"){advanceStory();}
+  else{adminFeedback.textContent="Você já chegou ao fim das missões disponíveis.";return;}
+  adminFeedback.textContent="Missão atual pulada.";
+}
+document.getElementById("adminGo").addEventListener("click",()=>teleportToAdminTarget(document.getElementById("adminDestination").value));
+document.getElementById("adminSkip").addEventListener("click",skipCurrentAdminMission);
+
 setInterval(updateMission,250);
 if(isStoryTest())setTimeout(()=>{started=true;hagrid.active=true;startHogwartsStory();},500);
 if(isSkyTest())setTimeout(()=>{started=true;hagrid.active=true;startSkyRide();},500);
