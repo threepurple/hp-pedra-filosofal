@@ -517,23 +517,12 @@ let lumosOn=false;
 function setLumos(on){lumosOn=!!on;lumosButton.classList.toggle("active",lumosOn);lumosButton.setAttribute("aria-pressed",String(lumosOn));lumosButton.textContent=lumosOn?"✨ Lumos ON":"✨ Lumos";}
 lumosButton.addEventListener("click",()=>setLumos(!lumosOn));
 function drawLumos(q,now){
-  // Lumos now swaps the player's held normal wand for the supplied glowing-tip wand.
-  return;
   if(!lumosOn||!lumosSprite.complete||!lumosSprite.naturalWidth)return;
   const pulse=.83+.17*Math.sin(now/180),frame=Math.floor(now/135)%4,fw=lumosSprite.naturalWidth/5;
   ctx.save();ctx.globalCompositeOperation="screen";
   const glow=ctx.createRadialGradient(q.x,q.y-22,2,q.x,q.y-22,72);glow.addColorStop(0,`rgba(255,239,160,${.30*pulse})`);glow.addColorStop(.48,`rgba(255,196,61,${.14*pulse})`);glow.addColorStop(1,"rgba(255,189,44,0)");ctx.fillStyle=glow;ctx.beginPath();ctx.arc(q.x,q.y-22,72,0,Math.PI*2);ctx.fill();
   ctx.imageSmoothingEnabled=false;ctx.drawImage(lumosSprite,frame*fw,0,fw,lumosSprite.naturalHeight,q.x-18,q.y-56,36,36);ctx.restore();
-}const normalWandOverlay=new Image();normalWandOverlay.src="assets/varinha-normal-ui.png";
-const lumosWandOverlay=new Image();lumosWandOverlay.src="assets/varinha-lumosa-ui.png";
-function drawWandOverlay(now){
-  const img=lumosOn?lumosWandOverlay:normalWandOverlay;if(!img.complete||!img.naturalWidth)return;
-  const w=cv.width,h=cv.height,scale=Math.min(w*.40/img.naturalWidth,h*.58/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale,x=w-dw+4,y=h-dh+4;
-  ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x,y,dw,dh);
-  if(lumosOn){const pulse=.78+.22*Math.sin(now/165),tx=x+dw*.215,ty=y+dh*.10,g=ctx.createRadialGradient(tx,ty,1,tx,ty,50);g.addColorStop(0,`rgba(255,250,199,${.8*pulse})`);g.addColorStop(.3,`rgba(255,207,69,${.46*pulse})`);g.addColorStop(1,"rgba(255,181,39,0)");ctx.globalCompositeOperation="screen";ctx.fillStyle=g;ctx.beginPath();ctx.arc(tx,ty,50,0,Math.PI*2);ctx.fill();}
-  ctx.restore();
-}
-function drawWingardiumMagic(now){
+}function drawWingardiumMagic(now){
   if(missionStage!=="carry-to-bike"||!players[myId])return;
   const P=players[myId],sx=P.x+9,sy=P.y-29,tx=trunkAt.x,ty=trunkAt.y-5,pulse=.7+.3*Math.sin(now/140);
   ctx.save();ctx.globalCompositeOperation="screen";ctx.strokeStyle=`rgba(123,226,255,${.50*pulse})`;ctx.lineWidth=2.2;ctx.shadowColor="#84eaff";ctx.shadowBlur=15;
@@ -797,7 +786,7 @@ function storyDrawHands(c,w,h,blue){
     const scale=Math.min(w*.78/img.naturalWidth,h*.86/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale,x=w-dw,y=h-dh;
     c.save();c.imageSmoothingEnabled=false;c.drawImage(img,x,y,dw,dh);
     const tx=x+dw*(chosen?.215:.157),ty=y+dh*(chosen?.10:.02),pulse=.65+.35*Math.sin(now/145);
-    const glow=c.createRadialGradient(tx,ty,1,tx,ty,art==="chooses"?42:0);glow.addColorStop(0,`rgba(205,250,255,${pulse*.8})`);glow.addColorStop(.25,`rgba(67,207,255,${pulse*.44})`);glow.addColorStop(1,"rgba(50,180,255,0)");c.fillStyle=glow;c.beginPath();c.arc(tx,ty,art==="chooses"?48:26,0,Math.PI*2);c.fill();
+    if(chosen){const glow=c.createRadialGradient(tx,ty,1,tx,ty,42);glow.addColorStop(0,`rgba(255,245,190,${pulse*.55})`);glow.addColorStop(.25,`rgba(255,207,69,${pulse*.33})`);glow.addColorStop(1,"rgba(255,181,39,0)");c.fillStyle=glow;c.beginPath();c.arc(tx,ty,42,0,Math.PI*2);c.fill();}
     if(art==="chooses"){for(let i=0;i<9;i++){const a=i*Math.PI*2/9+now/430,r=18+(i%3)*12;c.fillStyle=`rgba(201,248,255,${.4+.5*Math.abs(Math.sin(now/180+i))})`;c.fillRect(tx+Math.cos(a)*r-2,ty+Math.sin(a)*r-2,4,4);}}
     c.restore();return;
   }
@@ -1441,10 +1430,9 @@ function draw(now){
   ctx.save();ctx.translate(Math.round(cx),Math.round(cy));ctx.scale(z,z);
   ctx.drawImage(map,0,0);
   drawDoors(lastDt);drawHagridBike();drawTrunk(now);drawWingardiumMagic(now);drawHagridMap();
-  Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>drawPlayer(q,now));
+  Object.values(players).sort((a,b)=>a.y-b.y).forEach(q=>{drawPlayer(q,now);if(q.id===myId)drawLumos(q,now);});
   ctx.restore();
   lumosButton.classList.toggle("on",started&&!story.active&&!skyRide.active&&!cutActive&&!arrivalActive&&!lobby.classList.contains("on"));
-  if(started&&!story.active&&!skyRide.active&&!cutActive&&!arrivalActive&&!lobby.classList.contains("on"))drawWandOverlay(now);
   roomEl.textContent=roomName();
 }
 let last=performance.now();
