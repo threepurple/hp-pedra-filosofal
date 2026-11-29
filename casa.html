@@ -761,6 +761,7 @@ function placeStoryBubble(){
   storyBox.style.width=w+"px";const h=storyBox.offsetHeight;
   let left=a.side==="left"?a.x-w-gap-28:a.x+gap+28;left=Math.max(8,Math.min(innerWidth-w-8,left));
   let top=a.head-h*.58;top=Math.max(65,Math.min(innerHeight-h-56,top));
+  if(["bluewand","chooses"].includes(storyBeats[story.index].art))left=8;
   storyBox.style.left=left+"px";storyBox.style.top=top+"px";
   const tail=Math.max(16,Math.min(w-16,a.x-left));storyBox.style.setProperty("--tail-x",tail+"px");
 }
