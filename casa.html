@@ -711,7 +711,8 @@ function storyPerson(c,x,y,scale,kind,wandGlow=false){
 }
 // Sprites drawn on a 64×96 pixel grid with individual silhouettes, colours and details.
 const storyWandImage=new Image();storyWandImage.src="assets/varinha-azul-mao.png";
-const storyGestureHands={agree:new Image(),talk:new Image(),listen:new Image()};storyGestureHands.agree.src="assets/misael-concorda-corvinal.png";storyGestureHands.talk.src="assets/misael-fala-corvinal.png";storyGestureHands.listen.src="assets/misael-escuta-corvinal.png";
+const storyGestureHands={agree:new Image(),talk:new Image(),listen:new Image()};storyGestureHands.agree.src="assets/misael-concorda.png";storyGestureHands.talk.src="assets/misael-fala.png";storyGestureHands.listen.src="assets/misael-escuta.png";
+const ravenGestureHands={agree:new Image(),talk:new Image(),listen:new Image()};ravenGestureHands.agree.src="assets/misael-concorda-corvinal.png";ravenGestureHands.talk.src="assets/misael-fala-corvinal.png";ravenGestureHands.listen.src="assets/misael-escuta-corvinal.png";
 const lumosSprite=new Image();lumosSprite.src="assets/lumos.png";
 const stupefySprite=new Image();stupefySprite.src="assets/estupefaca.png";
 const storyTrialWands={spark:new Image(),flame:new Image()};storyTrialWands.spark.src="assets/varinha-teste-faiscas.png";storyTrialWands.flame.src="assets/varinha-teste-fogo.png?v=2";
@@ -760,7 +761,7 @@ function storyDrawHands(c,w,h,blue){
   const wandArts=["spark","flame","bluewand","chooses"];
   if(!wandArts.includes(art)){
     const affirmative=/^(sim|claro|concordo|com certeza|isso mesmo)\b/i.test(beat.text);
-    const pose=beat.pose||(beat.speaker==="Misael"?(affirmative?"agree":"talk"):"listen"),img=storyGestureHands[pose]||storyGestureHands.listen;
+    const pose=beat.pose||(beat.speaker==="Misael"?(affirmative?"agree":"talk"):"listen"),hands=blue?ravenGestureHands:storyGestureHands,img=hands[pose]||hands.listen;
     if(img.complete&&img.naturalWidth){
       const scale=Math.min(w*.92/img.naturalWidth,h*.48/img.naturalHeight),dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
       const bob=pose==="talk"?Math.sin(now/150)*2:0;
