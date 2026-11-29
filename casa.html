@@ -613,8 +613,8 @@ const storyBeats=[
 function startHogwartsStory(){
   if(story.active)return;skyRide.active=false;skyRide.attackHeld=false;skyAttackBtn.classList.remove("on","down");skyHint.classList.remove("on");skyRide.enemies=[];skyRide.shots=[];story.active=true;document.body.classList.add("storymode");story.index=0;story.started=performance.now();missionStage="story";joy.x=0;joy.y=0;Object.keys(keys).forEach(k=>keys[k]=false);document.getElementById("questSpeech").classList.remove("on");storyBox.classList.add("on");showStoryBeat();requestAnimationFrame(placeStoryBubble);
 }
-function showStoryBeat(){const b=storyBeats[story.index];storySceneEl.textContent=b.scene;storyProgressEl.textContent=(story.index+1)+" / "+storyBeats.length;storyLineEl.innerHTML="<b>"+b.speaker+"</b>"+b.text;storyNext.textContent=story.index===storyBeats.length-1?"Fim ✨":"Próxima ▸";story.sceneSeed=performance.now();requestAnimationFrame(placeStoryBubble);}
-function advanceStory(){if(!story.active)return;if(story.index<storyBeats.length-1){story.index++;showStoryBeat();}else{storyNext.style.display="none";storyProgressEl.textContent="Fim";storyLineEl.innerHTML="<b>Hogwarts:</b> Bem-vindo à Corvinal!";missionStage="story-ended";}}
+function showStoryBeat(){const b=storyBeats[story.index];storySceneEl.textContent=b.scene;storyProgressEl.textContent=(story.index+1)+" / "+storyBeats.length;storyLineEl.innerHTML="<b>"+b.speaker+"</b>"+b.text;storyNext.textContent=story.index===storyBeats.length-1?"Banquete 3D ▸":"Próxima ▸";story.sceneSeed=performance.now();requestAnimationFrame(placeStoryBubble);}
+function advanceStory(){if(!story.active)return;if(story.index<storyBeats.length-1){story.index++;showStoryBeat();}else{location.href="banquete3d.html";}}
 storyNext.addEventListener("click",advanceStory);
 addEventListener("keydown",e=>{if(story.active&&(e.code==="Space"||e.key==="Enter")){e.preventDefault();advanceStory();}});
 function storyPerson(c,x,y,scale,kind,wandGlow=false){
